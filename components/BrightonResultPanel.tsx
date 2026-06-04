@@ -1,7 +1,6 @@
 "use client";
 
 import { BrightonResult } from "@/lib/types";
-import { downloadJSON, formatTimestamp } from "@/lib/utils";
 import { ExtractedVariable } from "@/lib/types";
 
 interface BrightonResultPanelProps {
@@ -13,136 +12,163 @@ interface BrightonResultPanelProps {
 
 const LEVEL_CONFIG = {
   1: {
-    color: "var(--level-1)",
-    bg: "rgba(16, 185, 129, 0.08)",
-    border: "rgba(16, 185, 129, 0.3)",
-    badge: "bg-emerald-500",
-    text: "text-emerald-400",
+    color: "#059669",
+    bg: "rgba(5,150,105,0.07)",
+    border: "rgba(5,150,105,0.25)",
     icon: "✓",
-    pulse: "rgba(16, 185, 129, 0.2)",
+    pulse: "rgba(5,150,105,0.12)",
+    descColor: "#064e3b",
   },
   2: {
-    color: "var(--level-2)",
-    bg: "rgba(59, 130, 246, 0.08)",
-    border: "rgba(59, 130, 246, 0.3)",
-    badge: "bg-blue-500",
-    text: "text-blue-400",
+    color: "#1d6fce",
+    bg: "rgba(29,111,206,0.07)",
+    border: "rgba(29,111,206,0.25)",
     icon: "◎",
-    pulse: "rgba(59, 130, 246, 0.2)",
+    pulse: "rgba(29,111,206,0.12)",
+    descColor: "#1e3a5f",
   },
   3: {
-    color: "var(--level-3)",
-    bg: "rgba(245, 158, 11, 0.08)",
-    border: "rgba(245, 158, 11, 0.3)",
-    badge: "bg-amber-500",
-    text: "text-amber-400",
+    color: "#d97706",
+    bg: "rgba(217,119,6,0.07)",
+    border: "rgba(217,119,6,0.25)",
     icon: "△",
-    pulse: "rgba(245, 158, 11, 0.2)",
+    pulse: "rgba(217,119,6,0.12)",
+    descColor: "#78350f",
   },
   4: {
-    color: "var(--level-4)",
-    bg: "rgba(139, 92, 246, 0.08)",
-    border: "rgba(139, 92, 246, 0.3)",
-    badge: "bg-purple-500",
-    text: "text-purple-400",
+    color: "#7c3aed",
+    bg: "rgba(124,58,237,0.07)",
+    border: "rgba(124,58,237,0.25)",
     icon: "?",
-    pulse: "rgba(139, 92, 246, 0.2)",
+    pulse: "rgba(124,58,237,0.12)",
+    descColor: "#4c1d95",
   },
   5: {
-    color: "var(--level-5)",
-    bg: "rgba(239, 68, 68, 0.08)",
-    border: "rgba(239, 68, 68, 0.3)",
-    badge: "bg-red-500",
-    text: "text-red-400",
+    color: "#dc2626",
+    bg: "rgba(220,38,38,0.07)",
+    border: "rgba(220,38,38,0.25)",
     icon: "✗",
-    pulse: "rgba(239, 68, 68, 0.2)",
+    pulse: "rgba(220,38,38,0.12)",
+    descColor: "#7f1d1d",
   },
 };
 
 export default function BrightonResultPanel({
   result,
-  evidences,
   showExport = true,
-  exportFilename = "brighton-result.json",
 }: BrightonResultPanelProps) {
-  const cfg = LEVEL_CONFIG[result.level];
+  void showExport;
 
-  const handleExport = () => {
-    downloadJSON(
-      {
-        brighton_classification: result,
-        evidences: evidences || [],
-        exported_at: new Date().toISOString(),
-        system: "GBS Brighton Verificador v1.0",
-      },
-      exportFilename
+  // ── Estado bloqueado por inconsistencias ────────────────────────────────────
+  if (result.blocked && result.blocking_inconsistencies?.length) {
+    return (
+      <div className="animate-slide-up space-y-3">
+        {/* Cabecera de error */}
+        <div
+          className="rounded-2xl p-5 border-2"
+          style={{
+            background: "rgba(220,38,38,0.05)",
+            borderColor: "rgba(220,38,38,0.3)",
+            boxShadow: "0 4px 20px rgba(220,38,38,0.08)",
+          }}
+        >
+          <div className="flex items-start gap-3">
+            <span className="text-2xl shrink-0">⛔</span>
+            <div className="flex-1">
+              <h3 className="font-bold text-base mb-1" style={{ color: "#dc2626" }}>
+                Error de consistencia de datos
+              </h3>
+              <p className="text-sm leading-relaxed" style={{ color: "#7f1d1d" }}>
+                No es posible clasificar el caso hasta corregir las inconsistencias
+                detectadas en los datos registrados.
+              </p>
+            </div>
+          </div>
+
+          {/* Lista de conflictos */}
+          <div className="mt-4 space-y-2">
+            {result.blocking_inconsistencies.map((v, i) => (
+              <div
+                key={i}
+                className="flex items-start gap-2 text-sm rounded-xl px-4 py-3"
+                style={{
+                  background: "rgba(220,38,38,0.06)",
+                  border: "1px solid rgba(220,38,38,0.18)",
+                  color: "#991b1b",
+                }}
+              >
+                <span className="shrink-0 mt-0.5">⚠</span>
+                <span>{v}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Instrucción accionable */}
+          <p
+            className="mt-4 text-xs leading-relaxed rounded-lg px-3 py-2"
+            style={{
+              background: "rgba(220,38,38,0.04)",
+              border: "1px solid rgba(220,38,38,0.12)",
+              color: "#9f1239",
+            }}
+          >
+            💡 <strong>Cómo corregir:</strong> revise los campos en conflicto e indique un valor
+            coherente. Por ejemplo, si el estudio no se realizó, los subcampos deben quedar
+            en «Desconocido».
+          </p>
+        </div>
+      </div>
     );
-  };
+  }
+
+  const cfg = LEVEL_CONFIG[result.level];
 
   return (
     <div className="animate-slide-up space-y-4">
-      {/* Nivel Brighton — hero card */}
+      {/* ── Nivel Brighton — hero card ── */}
       <div
         className="rounded-2xl p-6 border-2"
         style={{
           background: cfg.bg,
           borderColor: cfg.border,
-          boxShadow: `0 0 40px ${cfg.pulse}`,
+          boxShadow: `0 4px 24px ${cfg.pulse}`,
         }}
       >
-        <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div>
+        <div className="flex items-start gap-4 flex-wrap">
+          <div className="flex-1">
             <div className="flex items-center gap-3 mb-1">
-              <span
-                className="text-4xl font-bold"
-                style={{ color: cfg.color }}
-              >
+              <span className="text-4xl font-bold" style={{ color: cfg.color }}>
                 Nivel {result.level}
               </span>
-              <span
-                className="text-2xl font-bold opacity-60"
-                style={{ color: cfg.color }}
-              >
+              <span className="text-2xl font-bold opacity-50" style={{ color: cfg.color }}>
                 {cfg.icon}
               </span>
             </div>
-            <h3
-              className="text-lg font-semibold"
-              style={{ color: cfg.color }}
-            >
+            <h3 className="text-lg font-semibold" style={{ color: cfg.color }}>
               {result.label.replace(`Nivel ${result.level} — `, "")}
             </h3>
           </div>
-          {showExport && (
-            <button
-              onClick={handleExport}
-              className="btn-secondary text-xs px-3 py-2 shrink-0"
-            >
-              <span>↓</span> Exportar JSON
-            </button>
-          )}
         </div>
 
-        <p className="mt-3 text-sm text-slate-300 leading-relaxed">
+        <p className="mt-3 text-sm leading-relaxed" style={{ color: cfg.descColor, opacity: 0.85 }}>
           {result.description}
         </p>
 
         {result.clinical_support && (
-          <div className="mt-3 text-xs text-slate-400 border-t border-white/10 pt-3">
+          <div
+            className="mt-3 text-xs border-t pt-3"
+            style={{ borderColor: `${cfg.color}20`, color: cfg.descColor, opacity: 0.7 }}
+          >
             <span className="font-semibold">Soporte clínico: </span>
             {result.clinical_support}
           </div>
         )}
-
-        <div className="mt-2 text-xs text-slate-500">
-          Clasificado: {formatTimestamp(result.timestamp)}
-        </div>
       </div>
 
-      {/* Criterios cumplidos */}
-      {result.criteria_met.length > 0 && (
+      {/* ── Criterios cumplidos — ocultos en Nivel 5 (exclusión por dx alternativo) ── */}
+      {result.level !== 5 && result.criteria_met.length > 0 && (
         <div className="card p-4">
-          <p className="section-label mb-2">Criterios cumplidos</p>
+          <p className="section-label mb-3">Criterios cumplidos</p>
           <div className="flex flex-wrap gap-2">
             {result.criteria_met.map((c, i) => (
               <span key={i} className="chip-met">
@@ -153,10 +179,10 @@ export default function BrightonResultPanel({
         </div>
       )}
 
-      {/* Criterios faltantes */}
-      {result.criteria_missing.length > 0 && (
+      {/* ── Criterios faltantes — ocultos en Nivel 5 ── */}
+      {result.level !== 5 && result.criteria_missing.length > 0 && (
         <div className="card p-4">
-          <p className="section-label mb-2">Criterios faltantes / incumplidos</p>
+          <p className="section-label mb-3">Criterios faltantes / incumplidos</p>
           <div className="flex flex-wrap gap-2">
             {result.criteria_missing.map((c, i) => (
               <span key={i} className="chip-missing">
@@ -167,67 +193,23 @@ export default function BrightonResultPanel({
         </div>
       )}
 
-      {/* Razones de exclusión (solo nivel 5) */}
+      {/* ── Razones de exclusión (nivel 5) ── */}
       {result.exclusion_reasons.length > 0 && (
-        <div className="card p-4 border border-red-500/20">
-          <p className="section-label mb-2" style={{ color: "#f87171" }}>
+        <div
+          className="card p-4"
+          style={{ borderColor: "rgba(220,38,38,0.2)" }}
+        >
+          <p className="section-label mb-3" style={{ color: "#dc2626" }}>
             Razones de exclusión
           </p>
           <ul className="space-y-1">
             {result.exclusion_reasons.map((r, i) => (
-              <li key={i} className="text-sm text-red-300 flex items-start gap-2">
+              <li key={i} className="text-sm flex items-start gap-2" style={{ color: "#991b1b" }}>
                 <span className="mt-0.5 shrink-0">×</span>
                 <span>{r}</span>
               </li>
             ))}
           </ul>
-        </div>
-      )}
-
-      {/* Evidencia textual (solo modo chatbot) */}
-      {evidences && evidences.length > 0 && (
-        <div className="card p-4">
-          <p className="section-label mb-3">Evidencia textual (LLM extractor)</p>
-          <div className="space-y-3">
-            {evidences
-              .filter((e) => e.value !== "unknown" && e.evidence)
-              .map((e, i) => (
-                <div key={i} className="space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-300">
-                      {e.variable.replace(/_/g, " ")}
-                    </span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`text-xs font-bold ${
-                          e.value === "yes"
-                            ? "text-emerald-400"
-                            : e.value === "no"
-                            ? "text-red-400"
-                            : "text-slate-400"
-                        }`}
-                      >
-                        {e.value.toUpperCase()}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        {Math.round(e.confidence * 100)}%
-                      </span>
-                    </div>
-                  </div>
-                  {e.evidence && (
-                    <div className="evidence-quote">&ldquo;{e.evidence}&rdquo;</div>
-                  )}
-                  {e.contradiction_note && (
-                    <div className="text-xs text-amber-400 flex items-center gap-1">
-                      <span>⚠</span> {e.contradiction_note}
-                    </div>
-                  )}
-                </div>
-              ))}
-          </div>
-          <div className="mt-3 pt-3 border-t border-white/5 text-xs text-slate-500">
-            ⚡ Extracción solo para lectura de texto. Clasificación Brighton 100% determinística.
-          </div>
         </div>
       )}
     </div>

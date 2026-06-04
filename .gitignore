@@ -1,6 +1,22 @@
+# dependencias
 node_modules/
+
+# build de Next.js
 .next/
-.env.local
-.env*.local
 dist/
 out/
+
+# variables de entorno (NUNCA subir claves)
+.env.local
+.env*.local
+
+# editor
+.vscode/
+
+# planificación local
+.planning/
+
+# logs y SO
+*.log
+.DS_Store
+Thumbs.db

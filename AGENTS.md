@@ -107,15 +107,17 @@ ChatbotAnalysisResult
 Nivel 1 → Clínica completa + NCS/EMG compatible + LCR completo (proteína elevada Y leucocitos <50/mm³)
 Nivel 2 → Clínica completa + soporte parcial (EMG O LCR con ≥1 criterio positivo)
 Nivel 3 → Clínica completa, sin soporte paraclínico confirmado
-Nivel 4 → Algún criterio esencial en "unknown" O criterio en "no" sin dx alternativo confirmado
-Nivel 5 → SOLO si alternative_diagnosis_present = "yes" (diagnóstico alternativo confirmado)
+Nivel 4 → Algún criterio esencial en "unknown" (información insuficiente)
+Nivel 5 → Información suficiente que NO cumple la definición: dx alternativo confirmado (yes), O un criterio clínico esencial confirmado ausente (no)
 ```
 
-### Reglas críticas de clasificación (v2.3)
+### Reglas críticas de clasificación (v2.4)
 
-1. **Nivel 5 ≠ "criterio no cumplido"**: Si un criterio clínico está en `no` pero NO hay diagnóstico alternativo confirmado → **Nivel 4**, no Nivel 5.
-2. **Nivel 5 = SOLO diagnóstico alternativo confirmado**: La única condición que activa Nivel 5 es `alternative_diagnosis_present = "yes"`.
-3. **Unknown → bloqueo a Nivel 1-3**: Cualquier criterio esencial en `unknown` → Nivel 4 obligatorio.
+1. **Nivel 4 = información insuficiente**: cualquier criterio esencial en `unknown` → Nivel 4. Con datos ambiguos no se puede afirmar ni descartar el caso.
+2. **Nivel 5 = "no es un caso"** (información suficiente que no cumple la definición), dos sub-casos:
+   - **5a** `alternative_diagnosis_present = "yes"` → exclusión **dura**: prevalece sobre todo, incluso sobre `unknown`.
+   - **5b** un criterio clínico esencial (C1-C6) confirmado como `no`, **sin** ningún criterio esencial en `unknown` (información suficiente). Ejemplo: todos los criterios en `no` → Nivel 5.
+3. **Prioridad del árbol**: 5a (dx alternativo) → 4 (unknown) → 5b (criterio ausente con info suficiente) → 1/2/3.
 4. **Consistencia estructural**: Si `csf_done = "no"` pero `csf_protein_elevated ≠ "unknown"` → bloqueo total (inconsistencia de datos).
 5. **Nadir ambiguo**: Expresiones como "aproximadamente", "alrededor de", "no claro" → `nadir_12h_to_28d = "unknown"` → Nivel 4.
 
@@ -211,7 +213,10 @@ Sí. La clasificación del formulario es 100% client-side, llama a `classifyBrig
 En `components/ClinicalChatbot.tsx`, agregar un objeto al array `EXAMPLE_CASES` con `label`, `text` y `preloadedForm` (los 12 campos completos en Ternary).
 
 **¿Por qué el Nivel 5 no muestra criterios cumplidos ni barra de completitud?**
-Por diseño clínico: cuando existe un diagnóstico alternativo confirmado, los datos de completitud diagnóstica de SGB son irrelevantes. Solo se muestra la razón de exclusión.
+Por diseño clínico: cuando el caso "no es un caso" de SGB (Nivel 5) —ya sea por diagnóstico alternativo confirmado o por un criterio clínico esencial confirmado como ausente—, los datos de completitud diagnóstica de SGB son irrelevantes. Solo se muestra la razón de exclusión.
+
+**¿Por qué "todo no" da Nivel 5 y no Nivel 4? (v2.4)**
+Porque hay información *suficiente*: el clínico confirmó que los criterios esenciales están ausentes (no en `unknown`). Con información suficiente que no cumple la definición, el caso "no es un caso" (Nivel 5). El Nivel 4 se reserva para cuando falta información (`unknown`) y no se puede afirmar ni descartar el caso.
 
 ---
 

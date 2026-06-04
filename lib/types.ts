@@ -44,6 +44,10 @@ export interface BrightonResult {
   clinical_support: string;
   timestamp: string;
   form: GBSBrightonForm;
+  /** Si true, la clasificación fue bloqueada por inconsistencias de datos */
+  blocked?: true;
+  /** Lista de inconsistencias que impidieron la clasificación */
+  blocking_inconsistencies?: string[];
 }
 
 // Variable Brighton con evidencia textual (output del LLM)

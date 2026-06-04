@@ -1,0 +1,8 @@
+node_modules
+.next
+.env.local
+.env*.local
+.vscode
+.planning
+test_brighton.mjs
+test_extraction.mjs

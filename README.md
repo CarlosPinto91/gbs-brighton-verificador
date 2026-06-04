@@ -1,4 +1,4 @@
-# GBS Brighton Verificador — v2.3
+# GBS Brighton Verificador — v2.4
 
 Sistema clínico de soporte para clasificación diagnóstica del **Síndrome de Guillain-Barré (SGB)** basado en los criterios Brighton Collaboration. Produce un nivel de certeza Brighton (1–5) mediante un motor 100% determinístico.
 
@@ -25,17 +25,17 @@ Obtener API key gratuita: [openrouter.ai/keys](https://openrouter.ai/keys) → a
 
 ---
 
-## Niveles de certeza Brighton (v2.3)
+## Niveles de certeza Brighton (v2.4)
 
 | Nivel | Etiqueta | Criterio de activación |
 |-------|----------|----------------------|
 | **1** | Caso confirmado (máxima certeza) | Clínica completa + NCS/EMG compatible + LCR completo |
 | **2** | Caso probable (certeza alta) | Clínica completa + soporte paraclínico parcial (EMG **o** LCR) |
 | **3** | Caso sospechoso (certeza moderada) | Clínica completa, sin soporte paraclínico |
-| **4** | Información insuficiente | Criterio esencial en `unknown` **o** criterio en `no` sin dx alternativo |
-| **5** | Diagnóstico alternativo confirmado | **Exclusivamente:** `alternative_diagnosis_present = "yes"` |
+| **4** | Información insuficiente | ≥1 criterio esencial en `unknown` (no se puede afirmar ni descartar) |
+| **5** | No es un caso | Dx alternativo confirmado (`alternative_diagnosis_present = "yes"`) **o** un criterio clínico esencial confirmado ausente (`= "no"`) con información suficiente |
 
-> **Cambio v2.3:** El Nivel 5 ya no se activa por falla de criterios clínicos. Solo se activa ante diagnóstico alternativo explícitamente confirmado.
+> **Cambio v2.4 (corrección clínica):** se restaura el marco Brighton estándar para la distinción Nivel 4 vs 5. **Nivel 4 = información insuficiente** (hay `unknown`). **Nivel 5 = no es un caso**: información suficiente que **no** cumple la definición. Esto incluye, además del diagnóstico alternativo confirmado, los casos en que un criterio clínico esencial está confirmado como ausente (p. ej., todos los criterios en `no`). El diagnóstico alternativo confirmado sigue siendo una exclusión "dura" (prevalece incluso sobre `unknown`).
 
 ---
 
@@ -107,7 +107,53 @@ node test_extraction.mjs
 - **Lenguaje:** TypeScript 5
 - **Estilos:** Tailwind CSS + CSS custom properties
 - **Validación:** Zod
-- **LLMs:** OpenRouter / Mistral / NVIDIA NIM (fallback en cascada)
+- **LLMs:** Groq / OpenRouter / Mistral / NVIDIA NIM (carrera paralela — gana el más rápido)
+
+---
+
+## Despliegue en Vercel
+
+El proyecto está listo para producción. Pasos:
+
+1. **Sube el código a GitHub** (sin `.env.local` — está protegido por `.gitignore`).
+   ```bash
+   git add .
+   git commit -m "Deploy: GBS Brighton Verificador"
+   git push origin main
+   ```
+
+2. **Importa el repo en Vercel** → [vercel.com/new](https://vercel.com/new). Detecta Next.js automáticamente.
+
+3. **Configura las variables de entorno** en Vercel → *Project Settings → Environment Variables*.
+   Agrega al menos una API key (las mismas de tu `.env.local`):
+
+   | Variable | Valor |
+   |----------|-------|
+   | `GROQ_API_KEY` | tu key de Groq (recomendado — el más rápido) |
+   | `GROQ_MODEL` | `llama-3.3-70b-versatile` |
+   | `OPENROUTER_API_KEY` | tu key de OpenRouter |
+   | `OPENROUTER_MODEL` | `meta-llama/llama-3.3-70b-instruct:free` |
+   | `MISTRAL_API_KEY` | tu key de Mistral |
+   | `MISTRAL_MODEL` | `mistral-small-latest` |
+   | `NVIDIA_API_KEY` | tu key de NVIDIA |
+   | `NVIDIA_MODEL` | `meta/llama-3.3-70b-instruct` |
+
+   > Márcalas para los entornos *Production*, *Preview* y *Development*.
+
+4. **Deploy.** Vercel ejecuta `next build` y publica.
+
+### Seguridad de las API keys
+- Las keys **viven solo en variables de entorno del servidor** (nunca en el bundle del cliente).
+- Toda llamada LLM ocurre en el API Route `app/api/extract/route.ts` (runtime Node.js), que corre en el servidor de Vercel.
+- El cliente solo recibe el `ChatbotAnalysisResult` ya procesado — nunca la key ni el raw del LLM.
+- `.env.local` está en `.gitignore` y `.vercelignore`: no se sube al repo ni al deploy.
+- **Nunca** pongas keys reales en `.env.example` ni en código.
+
+### Velocidad en producción
+- El API Route está fijado a **runtime Node.js** (`export const runtime = "nodejs"`) porque el cliente usa `node:dns` para forzar DNS público (corrige hosts que algunos resolutores rechazan).
+- Región fijada a `iad1` (US East) en `vercel.json` — cercana a la mayoría de proveedores LLM, baja latencia.
+- Carrera paralela entre los 4 proveedores: el agente responde a la misma velocidad que en local (~1-3s típico).
+- `maxDuration: 30s` da holgura sin colgar la función (el timeout interno por proveedor es 12s).
 
 ---
 
@@ -124,12 +170,14 @@ node test_extraction.mjs
 │   ├── BrightonResultPanel.tsx  # Panel de resultado (reutilizable)
 │   └── ClinicalChatbot.tsx      # Agente clínico con extracción LLM
 ├── lib/
-│   ├── brighton.ts             # ⚠️ Motor Brighton determinístico v2.3
-│   ├── openrouter.ts           # Cliente multi-proveedor LLM
+│   ├── brighton.ts             # ⚠️ Motor Brighton determinístico v2.4
+│   ├── openrouter.ts           # Cliente multi-proveedor LLM (carrera paralela)
+│   ├── dns-resolver.ts         # Fuerza DNS público en el servidor
 │   ├── types.ts                # Tipos del dominio clínico
 │   └── utils.ts                # Utilidades
-├── test_brighton.mjs           # 45 tests del motor (sin servidor)
+├── test_brighton.mjs           # Tests del motor (sin servidor)
 ├── test_extraction.mjs         # Tests E2E de extracción
+├── vercel.json                 # Config de despliegue (región + maxDuration)
 ├── AGENTS.md                   # Guía operativa para agentes LLM
 └── .env.example
 ```

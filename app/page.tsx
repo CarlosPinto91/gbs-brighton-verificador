@@ -3,11 +3,10 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 
-// Lazy load tab content to reduce initial bundle
 const BrightonForm = dynamic(() => import("@/components/BrightonForm"), {
   loading: () => (
     <div className="card p-12 flex items-center justify-center">
-      <div className="spinner" />
+      <div className="spinner" style={{ borderColor: "var(--brand-primary)", borderTopColor: "transparent" }} />
     </div>
   ),
 });
@@ -15,165 +14,184 @@ const BrightonForm = dynamic(() => import("@/components/BrightonForm"), {
 const ClinicalChatbot = dynamic(() => import("@/components/ClinicalChatbot"), {
   loading: () => (
     <div className="card p-12 flex items-center justify-center">
-      <div className="spinner" />
+      <div className="spinner" style={{ borderColor: "var(--brand-primary)", borderTopColor: "transparent" }} />
     </div>
   ),
 });
 
 type Tab = "form" | "chatbot";
 
+const LEVELS = [
+  { level: 1, label: "Confirmado",   color: "var(--level-1)", tooltip: "Nivel 1 — Caso confirmado: cumple todos los criterios clínicos, de LCR y NCS/EMG." },
+  { level: 2, label: "Probable",     color: "var(--level-2)", tooltip: "Nivel 2 — Caso probable: cumple criterios clínicos y de LCR, pero sin NCS/EMG compatible o no realizado." },
+  { level: 3, label: "Sospechoso",   color: "var(--level-3)", tooltip: "Nivel 3 — Caso sospechoso: cumple criterios clínicos, pero LCR y NCS/EMG no disponibles o incompletos." },
+  { level: 4, label: "Insuficiente", color: "var(--level-4)", tooltip: "Nivel 4 — Caso con información insuficiente para cumplir con cualquier nivel de certeza." },
+  { level: 5, label: "No es un caso", color: "var(--level-5)", tooltip: "Nivel 5 — No es un caso: con información suficiente, no cumple la definición de SGB (diagnóstico alternativo confirmado, o un criterio clínico esencial confirmado como ausente)." },
+];
+
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<Tab>("form");
 
+  // Cambio de pestaña con View Transition nativa (fallback transparente si no hay soporte)
+  const switchTab = (tab: Tab) => {
+    if (tab === activeTab) return;
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => void;
+    };
+    if (typeof doc.startViewTransition === "function") {
+      doc.startViewTransition(() => setActiveTab(tab));
+    } else {
+      setActiveTab(tab);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col">
-      {/* ── Header ─────────────────────────────────────────── */}
-      <header className="glass sticky top-0 z-50 border-b border-white/5">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between gap-4 flex-wrap">
+
+      {/* ── Header ───────────────────────────────────────────── */}
+      <header className="glass sticky top-0 z-50">
+        <div className="app-shell py-3 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3">
-            <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-black text-sm"
-              style={{
-                background: "linear-gradient(135deg, #3b8cf8 0%, #8b5cf6 100%)",
-                boxShadow: "0 4px 20px rgba(59,140,248,0.3)",
-              }}
-            >
+            <div className="brand-mark w-10 h-10 rounded-xl text-sm shrink-0">
               SGB
             </div>
             <div>
-              <h1 className="text-base font-bold text-white leading-tight">
-                Brighton Verificador
+              <h1 className="text-base font-bold leading-tight" style={{ color: "var(--text-primary)" }}>
+                Verificador Brighton · SGB
               </h1>
-              <p className="text-xs text-slate-500">
-                Síndrome de Guillain-Barré · Clasificación determinística
+              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                Nivel de certeza diagnóstica
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium"
-              style={{
-                background: "rgba(16,185,129,0.1)",
-                border: "1px solid rgba(16,185,129,0.25)",
-                color: "#6ee7b7",
-              }}
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Motor determinístico activo
-            </div>
-          </div>
+          <span className="glass-pill">
+            <span className="live-dot" />
+            Motor determinístico activo
+          </span>
         </div>
       </header>
 
-      {/* ── Hero section ────────────────────────────────────── */}
-      <section className="border-b border-white/5">
-        <div className="max-w-6xl mx-auto px-4 py-10">
-          <div className="max-w-3xl">
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-xs font-semibold px-2.5 py-1 rounded-full"
-                style={{
-                  background: "rgba(59,140,248,0.12)",
-                  border: "1px solid rgba(59,140,248,0.3)",
-                  color: "#93c5fd",
-                }}>
-                Brighton Collaboration · Niveles 1–5
-              </span>
-              <span className="text-xs font-semibold px-2.5 py-1 rounded-full"
-                style={{
-                  background: "rgba(139,92,246,0.12)",
-                  border: "1px solid rgba(139,92,246,0.3)",
-                  color: "#c4b5fd",
-                }}>
-                LLM solo para extracción
-              </span>
-            </div>
-            <h2 className="text-3xl font-bold text-white mb-3 leading-tight">
-              Verificación diagnóstica de{" "}
-              <span
-                style={{
-                  background: "linear-gradient(135deg, #3b8cf8, #8b5cf6)",
-                  WebkitBackgroundClip: "text",
-                  WebkitTextFillColor: "transparent",
-                }}
-              >
-                Guillain-Barré
-              </span>
-            </h2>
-            <p className="text-slate-400 text-sm leading-relaxed max-w-2xl">
-              Sistema de clasificación Brighton auditable para uso en farmacovigilancia,
-              ESAVI y validación regulatoria. El LLM extrae variables desde texto clínico
-              libre; la clasificación Brighton es{" "}
-              <strong className="text-slate-300">100% determinística en código</strong>.
-            </p>
-          </div>
-
-          {/* Level legend */}
-          <div className="flex gap-2 mt-6 flex-wrap">
-            {([
-              { level: 1, label: "Confirmado", color: "var(--level-1)" },
-              { level: 2, label: "Probable", color: "var(--level-2)" },
-              { level: 3, label: "Posible", color: "var(--level-3)" },
-              { level: 4, label: "Insuficiente", color: "var(--level-4)" },
-              { level: 5, label: "No caso", color: "var(--level-5)" },
-            ] as { level: number; label: string; color: string }[]).map((l) => (
-              <div
-                key={l.level}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium"
-                style={{
-                  background: `${l.color}14`,
-                  border: `1px solid ${l.color}33`,
-                  color: l.color,
-                }}
-              >
-                <span className="font-black">N{l.level}</span>
-                <span className="opacity-70">·</span>
-                <span>{l.label}</span>
+      {/* ── Hero / bloque introductorio SGB ───────────────────── */}
+      <section className="hero">
+        <div className="app-shell pt-6 pb-12 sm:pt-8 sm:pb-14 lg:pt-10 lg:pb-16">
+          <div className="hero-grid hero-rise">
+            {/* Columna izquierda: kicker + título + niveles */}
+            <div>
+              <div className="flex items-center gap-3 mb-5 flex-wrap">
+                <span className="kicker">Brighton Collaboration</span>
+                <span className="glass-pill">Niveles 1–5</span>
+                <span className="glass-pill">Herramienta educativa</span>
               </div>
-            ))}
+
+              <h2 className="hero-title mb-7">
+                Verificador de la definición de caso de Brighton para el{" "}
+                <span className="text-gradient">Síndrome de Guillain-Barré</span>
+              </h2>
+
+              {/* Leyenda de niveles con tooltip */}
+              <div className="flex gap-2 flex-wrap">
+                {LEVELS.map((l) => (
+                  <div key={l.level} className="group relative level-pill">
+                    <span className="level-dot" style={{ background: l.color }} />
+                    <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>Nivel {l.level}</span>
+                    <span style={{ color: "var(--text-muted)" }}>·</span>
+                    <span style={{ color: "var(--text-secondary)" }}>{l.label}</span>
+                    <span
+                      className="pointer-events-none absolute left-0 top-full mt-2 z-50 text-xs leading-relaxed rounded-xl shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-150"
+                      style={{
+                        background: "var(--ink)",
+                        color: "var(--surface-base)",
+                        border: "1px solid rgba(255,255,255,0.1)",
+                        padding: "0.6rem 0.85rem",
+                        width: "240px",
+                        boxShadow: "0 12px 28px rgba(0,0,0,0.28)",
+                        fontWeight: 400,
+                        fontFamily: "var(--font-sans), sans-serif",
+                      }}
+                    >
+                      {l.tooltip}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Columna derecha: definición clínica */}
+            <div
+              className="rounded-xl p-6 text-sm leading-relaxed card"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              <strong style={{ color: "var(--text-primary)", fontFamily: "var(--font-display), serif", fontSize: "1.1rem", display: "block", marginBottom: "0.5rem" }}>
+                ¿Qué es el Síndrome de Guillain-Barré?
+              </strong>
+              <p>
+                El Síndrome de Guillain-Barré (SGB) es una polirradiculoneuropatía inflamatoria aguda de origen
+                autoinmune, caracterizada por debilidad muscular progresiva, simétrica y bilateral, generalmente
+                de inicio en los miembros inferiores con ascenso posterior. Se acompaña de disminución o ausencia
+                de reflejos osteotendinosos en los miembros afectados. La evolución es monofásica, con un nadir
+                que ocurre entre 12 horas y 28 días desde el inicio de los síntomas. En el líquido cefalorraquídeo
+                es frecuente la disociación albuminocitológica (proteínas elevadas con celularidad normal), y los
+                estudios de neuroconducción suelen mostrar un patrón compatible. La Brighton Collaboration
+                establece cinco niveles de certeza diagnóstica (1 a 5) para su uso en farmacovigilancia,
+                vigilancia de ESAVI y estudios epidemiológicos.
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ── Tab navigation ──────────────────────────────────── */}
-      <div className="border-b border-white/5 sticky top-[61px] z-40 glass">
-        <div className="max-w-6xl mx-auto px-4">
-          <div className="flex gap-1 py-2">
+      {/* ── Tab navigation ────────────────────────────────────── */}
+      <div
+        className="sticky top-[57px] z-40"
+        style={{
+          background: "color-mix(in oklab, var(--surface-card) 82%, transparent)",
+          backdropFilter: "blur(16px) saturate(1.6)",
+          WebkitBackdropFilter: "blur(16px) saturate(1.6)",
+          borderBottom: "1px solid var(--border-subtle)",
+          boxShadow: "var(--shadow-sm)",
+        }}
+      >
+        <div className="app-shell py-2.5">
+          <div className="segmented">
             <button
               className={`tab-btn ${activeTab === "form" ? "active" : ""}`}
-              onClick={() => setActiveTab("form")}
+              onClick={() => switchTab("form")}
               id="tab-form"
             >
               <span>📋</span>
               <span>Formulario manual</span>
-              <span className="hidden sm:inline text-xs opacity-60">Brighton validación</span>
+              <span className="hidden sm:inline text-xs opacity-60">Validación nivel de certeza</span>
             </button>
             <button
               className={`tab-btn ${activeTab === "chatbot" ? "active" : ""}`}
-              onClick={() => setActiveTab("chatbot")}
+              onClick={() => switchTab("chatbot")}
               id="tab-chatbot"
             >
-              <span>💬</span>
-              <span>Chatbot clínico</span>
-              <span className="hidden sm:inline text-xs opacity-60">Texto libre + LLM</span>
+              <span>🧠</span>
+              <span>Agente clínico de IA</span>
+              <span className="hidden sm:inline text-xs opacity-60">Validación nivel de certeza</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* ── Main content ────────────────────────────────────── */}
-      <main className="flex-1 max-w-6xl mx-auto w-full px-4 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left: Tab content */}
-          <div className="lg:col-span-2">
+      {/* ── Main content ──────────────────────────────────────── */}
+      <main className="flex-1 app-shell w-full py-8 sm:py-10">
+        <div className="work-grid">
+
+          {/* Columna principal */}
+          <div className="min-w-0">
             {activeTab === "form" ? (
               <div className="animate-fade-in">
-                <div className="flex items-center gap-2 mb-5">
-                  <span className="text-xl">📋</span>
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="brand-mark w-11 h-11 rounded-xl text-lg">📋</div>
                   <div>
-                    <h2 className="font-semibold text-white">Formulario Brighton manual</h2>
-                    <p className="text-xs text-slate-500">
-                      Diligencia variables directamente · Clasificación instantánea
+                    <h2 className="font-bold text-lg" style={{ color: "var(--text-primary)" }}>
+                      Formulario Brighton manual
+                    </h2>
+                    <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                      Diligencia las variables directamente · Clasificación instantánea
                     </p>
                   </div>
                 </div>
@@ -181,12 +199,14 @@ export default function HomePage() {
               </div>
             ) : (
               <div className="animate-fade-in">
-                <div className="flex items-center gap-2 mb-5">
-                  <span className="text-xl">💬</span>
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="brand-mark w-11 h-11 rounded-xl text-lg shrink-0">🧠</div>
                   <div>
-                    <h2 className="font-semibold text-white">Chatbot clínico</h2>
-                    <p className="text-xs text-slate-500">
-                      LLM extrae variables → Motor Brighton clasifica
+                    <h2 className="font-bold text-lg leading-snug" style={{ color: "var(--text-primary)" }}>
+                      Agente clínico de IA · validación de certeza diagnóstica
+                    </h2>
+                    <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                      La IA extrae variables del texto y verifica el nivel de certeza Brighton
                     </p>
                   </div>
                 </div>
@@ -195,110 +215,72 @@ export default function HomePage() {
             )}
           </div>
 
-          {/* Right: Info sidebar */}
-          <div className="space-y-4">
-            {/* Arquitectura */}
-            <div className="card p-5">
-              <p className="section-label mb-3">Arquitectura por capas</p>
-              <div className="space-y-2">
-                {[
-                  { n: "1", label: "Ingesta", desc: "Texto libre o formulario", icon: "📥" },
-                  { n: "2", label: "Extracción LLM", desc: "Variables estructuradas", icon: "🤖", highlight: true },
-                  { n: "3", label: "Normalización", desc: "yes / no / unknown", icon: "⚙️" },
-                  { n: "4", label: "Completitud", desc: "Faltantes + inconsistencias", icon: "🔍" },
-                  { n: "5", label: "Motor Brighton", desc: "100% determinístico", icon: "⚡", accent: true },
-                  { n: "6", label: "Respuesta", desc: "Nivel + evidencia + export", icon: "📊" },
-                ].map((layer) => (
-                  <div
-                    key={layer.n}
-                    className={`flex items-start gap-2.5 px-3 py-2 rounded-lg text-xs ${
-                      layer.accent
-                        ? "bg-brand-500/10 border border-brand-500/20"
-                        : layer.highlight
-                        ? "bg-purple-500/10 border border-purple-500/20"
-                        : "bg-slate-800/50"
-                    }`}
-                  >
-                    <span className="text-base shrink-0">{layer.icon}</span>
-                    <div>
-                      <span className="font-semibold text-slate-300">
-                        Capa {layer.n}: {layer.label}
-                      </span>
-                      <div className="text-slate-500">{layer.desc}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Variables Brighton */}
-            <div className="card p-5">
-              <p className="section-label mb-3">Variables Brighton · Esquema</p>
-              <div className="space-y-1">
-                {([
-                  ["C1–C6", "Criterios clínicos", "text-blue-400"],
-                  ["D1", "Diagnóstico alternativo", "text-amber-400"],
-                  ["L1–L3", "LCR", "text-purple-400"],
-                  ["N1–N2", "NCS/EMG", "text-emerald-400"],
-                ] as [string, string, string][]).map(([code, desc, color]) => (
-                  <div key={code} className="flex items-center gap-2 text-xs">
-                    <code className={`font-mono font-bold ${color} w-12 shrink-0`}>
-                      {code}
-                    </code>
-                    <span className="text-slate-400">{desc}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-3 pt-3 border-t border-white/5 text-xs text-slate-500">
-                Tipo: <code className="font-mono text-slate-400">Ternary</code> (yes | no | unknown)
-              </div>
-            </div>
-
+          {/* Columna lateral */}
+          <div className="work-aside space-y-4">
             {/* Advertencia clínica */}
-            <div
-              className="rounded-xl p-4 text-xs"
-              style={{
-                background: "rgba(239,68,68,0.06)",
-                border: "1px solid rgba(239,68,68,0.2)",
-              }}
-            >
-              <div className="flex items-center gap-2 mb-2">
-                <span>⚕️</span>
-                <strong className="text-red-400">Advertencia clínica</strong>
-              </div>
-              <p className="text-slate-400 leading-relaxed">
-                Este sistema es una herramienta de soporte para clasificación
-                Brighton. No reemplaza el juicio clínico. No apto para toma
-                de decisiones terapéuticas sin evaluación médica especializada.
+            <div className="card accent-card p-5 text-sm" style={{ ["--brand-primary" as string]: "var(--level-5)" }}>
+              <p className="section-label mb-3 flex items-center gap-1.5" style={{ color: "var(--level-5)" }}>
+                <span>⚕️</span> Advertencia clínica
+              </p>
+              <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                Esta herramienta es de soporte para clasificación Brighton.
+                No reemplaza el juicio clínico ni la evaluación médica especializada.
               </p>
             </div>
 
-            {/* Links */}
-            <div className="card p-4">
-              <p className="section-label mb-2">Referencia</p>
+            {/* Referencia */}
+            <div className="card accent-card p-5">
+              <p className="section-label mb-3">Referencia</p>
               <a
-                href="https://brightoncollaboration.us/guillain-barre-syndrome/"
+                href="https://brightoncollaboration.org/guillain-barre-and-miller-fisher-syndromes-2/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs text-blue-400 hover:text-blue-300 transition-colors flex items-center gap-1"
+                className="text-sm font-medium flex items-center gap-1 transition-colors"
+                style={{ color: "var(--brand-primary)" }}
               >
-                Brighton Collaboration · GBS Case Definition
+                Brighton Collaboration · GBS &amp; MFS Case Definition
                 <span>↗</span>
               </a>
+              <p className="text-sm mt-2 leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                Definición de caso para estudios de farmacovigilancia y epidemiología clínica.
+              </p>
+            </div>
+
+            {/* Cómo usar */}
+            <div className="card p-5">
+              <p className="section-label mb-3">¿Cómo funciona?</p>
+              <div className="space-y-3 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                <div className="flex gap-3 items-start">
+                  <span className="step-index shrink-0">1</span>
+                  <span><strong>Formulario:</strong> complete directamente las variables clínicas para clasificación instantánea.</span>
+                </div>
+                <div className="flex gap-3 items-start">
+                  <span className="step-index shrink-0">2</span>
+                  <span><strong>Agente de IA:</strong> pegue texto clínico libre; la IA extrae y verifica el nivel de certeza diagnóstica.</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </main>
 
-      {/* ── Footer ──────────────────────────────────────────── */}
-      <footer className="border-t border-white/5 mt-8">
-        <div className="max-w-6xl mx-auto px-4 py-6 flex items-center justify-between gap-4 flex-wrap">
-          <div className="text-xs text-slate-600">
-            GBS Brighton Verificador · Motor Brighton determinístico · LLM solo para extracción
-          </div>
-          <div className="text-xs text-slate-700">
-            openai/gpt-oss-20b:free vía OpenRouter
-          </div>
+      {/* ── Footer institucional ──────────────────────────────── */}
+      <footer className="app-footer">
+        <div style={{ maxWidth: "48rem", margin: "0 auto" }}>
+          <p>
+            Elaborado por{" "}
+            <a
+              href="https://www.linkedin.com/in/carlos-andres-pinto-diaz/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Carlos Andrés Pinto Díaz MD, MPH
+            </a>
+          </p>
+          <p style={{ marginTop: "0.25rem" }}>
+            Esta herramienta es de uso exclusivamente educativo y demostrativo. No sustituye el juicio clínico,
+            el diagnóstico médico ni la toma de decisiones en salud.
+          </p>
         </div>
       </footer>
     </div>
