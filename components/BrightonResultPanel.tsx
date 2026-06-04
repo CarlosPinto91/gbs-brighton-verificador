@@ -123,6 +123,13 @@ export default function BrightonResultPanel({
 
   const cfg = LEVEL_CONFIG[result.level];
 
+  // Distingue los dos sub-casos de Nivel 5:
+  //  5a) diagnóstico alternativo confirmado → el desglose de criterios SGB es irrelevante.
+  //  5b) criterio clínico esencial incompatible → SÍ conviene mostrar el desglose completo
+  //      (incluye estado de LCR y NCS/EMG) para transparencia clínica.
+  const isAlternativeDx = result.form?.alternative_diagnosis_present === "yes";
+  const hideCriteriaBreakdown = result.level === 5 && isAlternativeDx;
+
   return (
     <div className="animate-slide-up space-y-4">
       {/* ── Nivel Brighton — hero card ── */}
@@ -165,8 +172,8 @@ export default function BrightonResultPanel({
         )}
       </div>
 
-      {/* ── Criterios cumplidos — ocultos en Nivel 5 (exclusión por dx alternativo) ── */}
-      {result.level !== 5 && result.criteria_met.length > 0 && (
+      {/* ── Criterios cumplidos — ocultos solo en Nivel 5a (dx alternativo) ── */}
+      {!hideCriteriaBreakdown && result.criteria_met.length > 0 && (
         <div className="card p-4">
           <p className="section-label mb-3">Criterios cumplidos</p>
           <div className="flex flex-wrap gap-2">
@@ -179,8 +186,8 @@ export default function BrightonResultPanel({
         </div>
       )}
 
-      {/* ── Criterios faltantes — ocultos en Nivel 5 ── */}
-      {result.level !== 5 && result.criteria_missing.length > 0 && (
+      {/* ── Criterios faltantes / incumplidos — ocultos solo en Nivel 5a ── */}
+      {!hideCriteriaBreakdown && result.criteria_missing.length > 0 && (
         <div className="card p-4">
           <p className="section-label mb-3">Criterios faltantes / incumplidos</p>
           <div className="flex flex-wrap gap-2">

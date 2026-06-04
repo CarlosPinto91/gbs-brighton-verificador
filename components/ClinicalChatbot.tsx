@@ -426,8 +426,10 @@ export default function ClinicalChatbot() {
             </div>
           ) : (
             <>
-              {/* Completitud — oculta en Nivel 5 (diagnóstico alternativo confirmado) */}
-              {result.brighton.level !== 5 && (
+              {/* Completitud — oculta solo en Nivel 5a (diagnóstico alternativo confirmado).
+                  En 5b (incompatibilidad clínica) se muestra para ver el desglose completo,
+                  incluido el estado de LCR y NCS/EMG. */}
+              {!(result.brighton.level === 5 && result.form?.alternative_diagnosis_present === "yes") && (
               <div className="card p-4">
                 <div className="flex items-center justify-between mb-3">
                   <p className="section-label">Completitud diagnóstica</p>
