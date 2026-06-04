@@ -170,7 +170,7 @@ export default function HomePage() {
               id="tab-chatbot"
             >
               <span>🧠</span>
-              <span>Agente clínico de IA</span>
+              <span>Asistente clínico de IA</span>
               <span className="hidden sm:inline text-xs opacity-60">Validación nivel de certeza</span>
             </button>
           </div>
@@ -204,7 +204,7 @@ export default function HomePage() {
                   <div className="brand-mark w-11 h-11 rounded-xl text-lg shrink-0">🧠</div>
                   <div>
                     <h2 className="font-bold text-lg leading-snug" style={{ color: "var(--text-primary)" }}>
-                      Agente clínico de IA · validación de certeza diagnóstica
+                      Asistente clínico de IA · validación de certeza diagnóstica
                     </h2>
                     <p className="text-xs" style={{ color: "var(--text-muted)" }}>
                       La IA extrae variables del texto y verifica el nivel de certeza Brighton
@@ -257,7 +257,7 @@ export default function HomePage() {
                 </div>
                 <div className="flex gap-3 items-start">
                   <span className="step-index shrink-0">2</span>
-                  <span><strong>Agente de IA:</strong> pegue texto clínico libre; la IA extrae y verifica el nivel de certeza diagnóstica.</span>
+                  <span><strong>Asistente de IA:</strong> pegue texto clínico libre; la IA extrae y verifica el nivel de certeza diagnóstica.</span>
                 </div>
               </div>
             </div>
