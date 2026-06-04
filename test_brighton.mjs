@@ -373,8 +373,8 @@ const TEST_CASES = [
   },
   {
     id: "N5-07",
-    description: "Sin debilidad en miembros + criterios dependientes en unknown → Nivel 4 (info insuficiente)",
-    expectedLevel: 4, // tiene unknowns → prevalece info insuficiente sobre exclusión clínica
+    description: "Sin debilidad en miembros (confirmado ausente) + dependientes en unknown → Nivel 5 (v2.5: criterio confirmado ausente prevalece)",
+    expectedLevel: 5, // v2.5: limb_weakness=no es criterio confirmado ausente → no es un caso
     form: {
       limb_weakness_present: "no",
       weakness_bilateral: "unknown",
@@ -429,8 +429,8 @@ const TEST_CASES = [
   },
   {
     id: "N5-11",
-    description: "Criterio clínico ausente (flacidez=no) pero nadir en unknown → Nivel 4 (info insuficiente prevalece)",
-    expectedLevel: 4, // hay un unknown → no hay info suficiente para declarar 'no es un caso'
+    description: "Criterio clínico ausente (flacidez=no) + nadir en unknown → Nivel 5 (v2.5: criterio confirmado ausente prevalece sobre unknown)",
+    expectedLevel: 5, // v2.5: un criterio confirmado ausente descarta el caso aunque haya unknown
     form: {
       ...CLINICAL_OK,
       weakness_flaccid: "no",
@@ -447,6 +447,22 @@ const TEST_CASES = [
       monophasic_course: "unknown",
       alternative_diagnosis_present: "yes",
       ...NO_PARACLINICAL,
+    },
+  },
+  {
+    id: "N5-13",
+    description: "Mielopatía (espástica, hiperreflexia) sin dx nombrado: flaccid=no, reflexes=no, monofásico unknown → Nivel 5 (no Nivel 4)",
+    expectedLevel: 5, // caso reportado: criterios confirmados incompatibles con SGB, sin dx alternativo nombrado
+    form: {
+      limb_weakness_present: "yes",
+      weakness_bilateral: "yes",
+      weakness_flaccid: "no",        // tono aumentado / espástica
+      reflexes_decreased_absent_in_weak_limbs: "no", // reflejos exaltados
+      monophasic_course: "unknown",  // no se aclara el patrón
+      nadir_12h_to_28d: "yes",
+      alternative_diagnosis_present: "no", // NO se nombra diagnóstico alternativo
+      csf_done: "yes", csf_protein_elevated: "yes", csf_wbc_lt_50: "yes",
+      ncs_emg_done: "no", ncs_emg_compatible_gbs: "unknown",
     },
   },
 
@@ -736,7 +752,7 @@ const EXCL_KEYS = [
 ];
 
 function classifyLocal(form) {
-  // v2.4: alineado con el motor brighton.ts
+  // v2.5: alineado con el motor brighton.ts (5b tiene prioridad sobre 4)
   const CLINICAL_INCLUSION_KEYS = [
     "limb_weakness_present", "weakness_bilateral", "weakness_flaccid",
     "reflexes_decreased_absent_in_weak_limbs", "monophasic_course", "nadir_12h_to_28d",
@@ -747,18 +763,18 @@ function classifyLocal(form) {
     return { level: 5, exclusions: ["Diagnóstico alternativo confirmado"] };
   }
 
-  // ── Nivel 4: cualquier criterio esencial en unknown (info insuficiente) ──
+  // ── Nivel 5b: criterio clínico esencial confirmado ausente (prioridad sobre Nivel 4) ──
+  const anyClinicalAbsent = CLINICAL_INCLUSION_KEYS.some((k) => isNo(form[k]));
+  if (anyClinicalAbsent) {
+    return { level: 5, exclusions: ["Criterio clínico esencial ausente"] };
+  }
+
+  // ── Nivel 4: ningún criterio confirmado ausente, pero algún esencial en unknown ──
   const unknownCount = [
     ...CLINICAL_INCLUSION_KEYS,
     "alternative_diagnosis_present",
   ].filter((k) => isUnknown(form[k])).length;
   if (unknownCount >= 1) return { level: 4 };
-
-  // ── Nivel 5b: info suficiente, criterio clínico esencial confirmado ausente ──
-  const anyClinicalAbsent = CLINICAL_INCLUSION_KEYS.some((k) => isNo(form[k]));
-  if (anyClinicalAbsent) {
-    return { level: 5, exclusions: ["Criterio clínico esencial ausente"] };
-  }
 
   // A partir de aquí: clínica completa y sin exclusiones → soporte paraclínico
   const csfFull    = hasCSFFullSupport(form);
@@ -776,7 +792,7 @@ let failed = 0;
 const failedCases = [];
 
 console.log(`\n${C.bold}${C.cyan}═══════════════════════════════════════════════════════════════${C.reset}`);
-console.log(`${C.bold}  Suite de validación — Motor Brighton determinístico v2.4${C.reset}`);
+console.log(`${C.bold}  Suite de validación — Motor Brighton determinístico v2.5${C.reset}`);
 console.log(`${C.bold}${C.cyan}═══════════════════════════════════════════════════════════════${C.reset}\n`);
 
 for (const tc of TEST_CASES) {
@@ -826,7 +842,7 @@ console.log(`\n${C.bold}${C.cyan}═══════════════�
 console.log(`${C.bold}  Resultados: ${C.green}${passed} pasados${C.reset}${C.bold} · ${C.red}${failed} fallidos${C.reset}${C.bold} · ${total} total${C.reset}`);
 
 if (failed === 0) {
-  console.log(`\n  ${C.green}${C.bold}✓ Motor Brighton v2.4 validado. Clasificación y consistencia correctas.${C.reset}`);
+  console.log(`\n  ${C.green}${C.bold}✓ Motor Brighton v2.5 validado. Clasificación y consistencia correctas.${C.reset}`);
 } else {
   console.log(`\n  ${C.red}${C.bold}✗ Se detectaron ${failed} problema(s).${C.reset}\n  Casos fallidos:`);
   for (const f of failedCases) console.log(`  - ${f}`);

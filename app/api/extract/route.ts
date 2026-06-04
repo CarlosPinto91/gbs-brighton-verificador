@@ -110,6 +110,39 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // ── Capa 2c: Salvaguarda contra sobre-inferencia de "diagnóstico alternativo" ──
+    // Los modelos LLM tienden a marcar alternative_diagnosis_present="yes" cuando
+    // ven un cuadro atípico (p. ej. mielopatía: espasticidad, hiperreflexia, nivel
+    // sensitivo), AUNQUE el texto no NOMBRE ninguna enfermedad alternativa concreta.
+    // El "yes" solo es válido si el texto menciona explícitamente una entidad
+    // diagnóstica. Si no, se baja a "unknown" y el motor decide por los criterios
+    // clínicos reales (que sí están bien extraídos). NO altera la lógica del motor.
+    if (rawForm.alternative_diagnosis_present === "yes") {
+      // Lista no exhaustiva de diagnósticos alternativos al SGB en este dominio.
+      const ALT_DX_TERMS = [
+        "mielitis", "mielopat", "transvers", "compresi", "compresiv",
+        "botulismo", "miastenia", "miastenica",
+        "polimiositis", "miopat", "dermatomiositis", "rabdomi",
+        "lyme", "borreli", "porfiria", "vasculitis",
+        "acv", "ictus", "infarto medular", "isquemia medular", "isquemic",
+        "tumor", "neoplas", "metasta", "absceso", "hernia discal",
+        "esclerosis", "cidp", "desmieliniz", "neuropatia diab",
+        "hipopotasemia", "hipocalemia", "hipocalcemia", "intoxicaci",
+        "difteria", "hipertiroid", "cauda equina",
+        "neuroborreliosis", "vih", "sifilis",
+        "lupus", "sarcoidosis", "encefalomielitis", "polio", "poliomielitis",
+      ];
+      const lowerText = text.toLowerCase();
+      const namesAltDx = ALT_DX_TERMS.some((t) => lowerText.includes(t));
+      if (!namesAltDx) {
+        console.warn(
+          "[Guardrail] LLM marcó alternative_diagnosis_present=yes sin nombrar un diagnóstico " +
+          "alternativo concreto en el texto. Corregido a 'unknown'."
+        );
+        rawForm.alternative_diagnosis_present = "unknown";
+      }
+    }
+
     // ── Capa 3: Detección de inconsistencias (rawForm sin alterar) ────────────
     // ⚠ ORDEN OBLIGATORIO: validar ANTES de sanear.
     // autoFixConsistency() borraría la evidencia del conflicto.

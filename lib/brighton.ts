@@ -1,5 +1,5 @@
 ﻿/**
- * lib/brighton.ts — Motor Brighton determinístico v2.4
+ * lib/brighton.ts — Motor Brighton determinístico v2.5
  *
  * REGLA CRÍTICA: Este módulo NO usa LLM. Toda lógica es determinística y auditable.
  *
@@ -23,22 +23,27 @@
  *   Criterios C1-C6 completos + D1 ausente
  *   + SIN soporte paraclínico confirmado (ni EMG ni ningún criterio LCR positivo)
  *
- * Nivel 4 (información insuficiente):
- *   ≥1 criterio esencial en "unknown" → no se puede determinar si cumple o no
- *   la definición (información insuficiente).
- *
- * Nivel 5 (no es un caso):
- *   Información SUFICIENTE (ningún criterio esencial en "unknown") y, aun así,
- *   NO se cumple la definición Brighton. Dos sub-casos:
+ * Nivel 5 (no es un caso) — tiene prioridad sobre el Nivel 4:
+ *   El caso NO cumple la definición Brighton porque hay evidencia confirmada
+ *   en contra. Dos sub-casos:
  *     5a) Diagnóstico alternativo confirmado (D1 = "yes").
- *     5b) Un criterio clínico esencial confirmado como ausente (C1-C6 = "no").
+ *     5b) ≥1 criterio clínico esencial confirmado como ausente (C1-C6 = "no").
+ *   Un criterio confirmado ausente descarta el caso aunque otros estén en
+ *   "unknown": para ser SGB se requieren TODOS los criterios presentes.
  *
- * ── Cambio v2.4 (corrección clínica) ──────────────────────────────────────────
- *   La distinción Nivel 4 vs 5 ahora sigue el marco Brighton estándar:
- *   Nivel 4 = información insuficiente (unknown); Nivel 5 = no es un caso
- *   (información suficiente que NO cumple la definición). Antes (v2.3), un
- *   criterio clínico en "no" sin diagnóstico alternativo iba a Nivel 4; ahora
- *   va a Nivel 5 porque hay información suficiente para descartar el caso.
+ * Nivel 4 (información insuficiente):
+ *   NINGÚN criterio confirmado ausente, pero ≥1 criterio esencial en "unknown"
+ *   → no se puede afirmar ni descartar el caso.
+ *
+ * ── Cambio v2.5 (corrección clínica) ──────────────────────────────────────────
+ *   El Nivel 5b (criterio confirmado ausente) ahora tiene PRIORIDAD sobre el
+ *   Nivel 4 (info insuficiente). Un hallazgo confirmado incompatible con SGB
+ *   (p.ej. debilidad espástica, hiperreflexia) es evidencia positiva en contra
+ *   y debe descartar el caso aunque otro criterio esté en "unknown".
+ *
+ * ── Cambio v2.4 ───────────────────────────────────────────────────────────────
+ *   Se introdujo la distinción Nivel 4 (unknown) vs Nivel 5 (no es un caso:
+ *   info suficiente que no cumple la definición, incl. criterio clínico ausente).
  */
 
 import {
@@ -404,15 +409,18 @@ export function classifyBrighton(form: GBSBrightonForm): BrightonResult {
   // Árbol de decisión
   // ═══════════════════════════════════════════════════════════════════════
   //
-  // Orden (v2.4):
-  //   1º Nivel 5a — diagnóstico alternativo confirmado. Es una exclusión "dura"
+  // Orden (v2.5):
+  //   1º Nivel 5a — diagnóstico alternativo confirmado. Exclusión "dura"
   //                (Brighton, nota 3): si hay una causa alternativa confirmada,
-  //                el SGB queda excluido sin importar el resto de criterios.
-  //   2º Nivel 4  — información insuficiente (≥1 criterio esencial en "unknown").
-  //                Con datos ambiguos no se puede afirmar que cumple NI que no
-  //                cumple la definición.
-  //   3º Nivel 5b — "no es un caso": info suficiente (sin unknowns) y un criterio
-  //                clínico esencial confirmado como ausente.
+  //                el SGB queda excluido sin importar el resto.
+  //   2º Nivel 5b — "no es un caso": ≥1 criterio clínico esencial CONFIRMADO
+  //                ausente (= "no"). Para ser SGB se requieren TODOS los criterios
+  //                presentes; uno confirmado ausente descarta el caso de forma
+  //                definitiva, sin importar que otros criterios estén en "unknown".
+  //                Por eso 5b tiene prioridad sobre el Nivel 4.
+  //   3º Nivel 4  — información insuficiente: ningún criterio confirmado ausente,
+  //                pero ≥1 criterio esencial en "unknown" → no se puede afirmar
+  //                ni descartar el caso.
   //   4º Niveles 1-3 — clínica completa con distinto grado de soporte paraclínico.
 
   // ── Nivel 5a: Diagnóstico alternativo confirmado (exclusión dura) ────────────
@@ -432,7 +440,29 @@ export function classifyBrighton(form: GBSBrightonForm): BrightonResult {
     };
   }
 
+  // ── Nivel 5b: No es un caso (criterio clínico esencial confirmado ausente) ───
+  // Tiene prioridad sobre el Nivel 4: un criterio confirmado en "no" es evidencia
+  // positiva contra SGB, más concluyente que un criterio en "unknown".
+  if (exclusions.length > 0) {
+    return {
+      level: 5,
+      label: "Nivel 5 — No es un caso de SGB",
+      description:
+        "El caso no cumple la definición de Guillain-Barré: al menos un criterio clínico " +
+        "esencial está confirmado como ausente, lo cual es incompatible con SGB según los " +
+        "criterios Brighton, independientemente de otros datos faltantes.",
+      criteria_met,
+      criteria_missing,
+      exclusion_reasons: exclusions,
+      clinical_support:
+        "Uno o más criterios clínicos esenciales de Brighton están confirmados como ausentes.",
+      timestamp,
+      form,
+    };
+  }
+
   // ── Nivel 4: Información insuficiente (criterio esencial en "unknown") ───────
+  // Solo se llega aquí si NINGÚN criterio esencial está confirmado ausente.
   if (insufficientInfo) {
     const missingItems = getMissingCritical(form);
     const missingDesc =
@@ -453,26 +483,6 @@ export function classifyBrighton(form: GBSBrightonForm): BrightonResult {
       exclusion_reasons: [],
       clinical_support:
         "Complete la información sobre los criterios clínicos faltantes o ambiguos antes de clasificar.",
-      timestamp,
-      form,
-    };
-  }
-  // A partir de aquí: ningún criterio esencial está en "unknown" (info suficiente).
-
-  // ── Nivel 5b: No es un caso (criterio clínico esencial confirmado ausente) ───
-  if (exclusions.length > 0) {
-    return {
-      level: 5,
-      label: "Nivel 5 — No es un caso de SGB",
-      description:
-        "Con información suficiente, el caso no cumple la definición de Guillain-Barré: " +
-        "al menos un criterio clínico esencial está confirmado como ausente. " +
-        "No corresponde a un caso de SGB según los criterios Brighton.",
-      criteria_met,
-      criteria_missing,
-      exclusion_reasons: exclusions,
-      clinical_support:
-        "Uno o más criterios clínicos esenciales de Brighton están confirmados como ausentes.",
       timestamp,
       form,
     };

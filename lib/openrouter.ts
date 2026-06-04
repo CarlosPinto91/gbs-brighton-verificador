@@ -79,13 +79,22 @@ monophasic_course:
   → NUNCA asumir "yes" por default o porque el cuadro clínico "suena a SGB".
 
 alternative_diagnosis_present:
-  → "no" SOLO si el texto afirma explícitamente que se DESCARTARON otros diagnósticos o que NO
-    existe diagnóstico alternativo (frases como: "sin diagnóstico alternativo", "se excluyeron
-    otras etiologías", "no hay causa alternativa identificada").
-  → "unknown" si el texto usa frases como "no se documenta diagnóstico alternativo claro",
-    "no se confirmó ni se descartó", "no se puede excluir completamente", "tampoco se descarta
-    formalmente", "no hay evidencia concluyente de otro diagnóstico".
-  → "yes" si el texto menciona una enfermedad alternativa posible, sospechada o en estudio.
+  Este campo SOLO se refiere a si el texto NOMBRA o CONFIRMA un diagnóstico alternativo
+  concreto (una enfermedad distinta del SGB). NO se refiere a hallazgos atípicos.
+  → "yes" SOLO si el texto menciona explícitamente una ENFERMEDAD/ENTIDAD alternativa concreta
+    como confirmada, sospechada o en estudio (p. ej.: "mielitis transversa", "botulismo",
+    "miastenia", "ACV medular", "compresión medular", "polimiositis", "enfermedad de Lyme").
+    Debe haber un NOMBRE de diagnóstico en el texto.
+  → "no" si el texto afirma explícitamente que se descartaron otros diagnósticos o que no hay
+    causa alternativa ("sin diagnóstico alternativo", "se excluyeron otras etiologías").
+  → "unknown" si el texto no menciona ni nombra ningún diagnóstico alternativo, o usa frases
+    vagas ("no se confirmó ni se descartó", "no se puede excluir completamente").
+  → CRÍTICO — NO inferir un diagnóstico alternativo a partir de hallazgos atípicos. Si el texto
+    describe signos incompatibles con SGB (debilidad espástica, hiperreflexia, clonus, Babinski,
+    nivel sensitivo, compromiso esfinteriano, etc.) PERO no nombra una enfermedad concreta,
+    entonces alternative_diagnosis_present = "unknown". Esos hallazgos se reflejan en sus
+    PROPIAS variables (weakness_flaccid="no", reflexes_..._in_weak_limbs="no", etc.), NUNCA
+    en este campo. El motor determinístico ya descarta el caso con esas variables.
 
 csf_done (LCR realizado):
   → "yes" SOLO si el texto afirma que se realizó punción lumbar o análisis de LCR.
