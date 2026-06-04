@@ -193,5 +193,3 @@ Ver [`AGENTS.md`](./AGENTS.md) — instrucciones completas de arquitectura, regl
 *Brighton Collaboration · GBS Case Definition:* https://brightoncollaboration.us/guillain-barre-syndrome/
 
 *Elaborado por Carlos Andrés Pinto Díaz MD, MPH*
-
-<!-- auto-deploy verificado: 2026-06-04 02:16 -->
