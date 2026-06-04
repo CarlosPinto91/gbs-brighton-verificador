@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 
 const BrightonForm = dynamic(() => import("@/components/BrightonForm"), {
   loading: () => (
@@ -267,14 +268,40 @@ export default function HomePage() {
       {/* ── Footer institucional ──────────────────────────────── */}
       <footer className="app-footer">
         <div style={{ maxWidth: "48rem", margin: "0 auto" }}>
-          <p>
-            Elaborado por{" "}
+          <p className="flex items-center justify-center flex-wrap gap-x-3 gap-y-2">
             <a
               href="https://www.linkedin.com/in/carlos-andres-pinto-diaz/"
               target="_blank"
               rel="noopener noreferrer"
+              className="inline-flex items-center gap-3 no-underline group"
+              aria-label="Perfil de LinkedIn de Carlos Andrés Pinto Díaz"
             >
-              Carlos Andrés Pinto Díaz MD, MPH
+              <Image
+                src="/Mi-foto.webp"
+                alt="Carlos Andrés Pinto Díaz"
+                width={52}
+                height={52}
+                className="rounded-full object-cover shrink-0 transition-transform group-hover:scale-105"
+                style={{
+                  border: "2px solid var(--border-strong)",
+                  boxShadow: "var(--shadow-sm)",
+                  width: 52,
+                  height: 52,
+                }}
+              />
+              <span
+                className="underline"
+                style={{
+                  fontFamily: "var(--font-display), serif",
+                  fontSize: "1.15rem",
+                  fontWeight: 600,
+                  color: "var(--text-primary)",
+                  textDecorationColor: "var(--border-strong)",
+                  textUnderlineOffset: "4px",
+                }}
+              >
+                Carlos Andrés Pinto Díaz MD, MPH
+              </span>
             </a>
           </p>
           <p style={{ marginTop: "0.25rem" }}>

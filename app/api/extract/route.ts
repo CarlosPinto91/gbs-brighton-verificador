@@ -88,6 +88,28 @@ export async function POST(req: NextRequest) {
     // ── Capa 2: Extracción LLM ────────────────────────────────────────────────
     const { extraction, form: rawForm } = await extractFromClinicalText(text);
 
+    // ── Capa 2b: ¿Es una descripción clínica válida? ──────────────────────────
+    // Si el LLM no pudo determinar NINGUNA de las 12 variables (todas "unknown"),
+    // el texto no contiene información clínica interpretable para Brighton.
+    // Se avisa al usuario en lugar de devolver un Nivel 4 engañoso.
+    const FORM_KEYS = Object.keys(rawForm) as (keyof GBSBrightonForm)[];
+    const determinedCount = FORM_KEYS.filter((k) => rawForm[k] !== "unknown").length;
+
+    if (determinedCount === 0) {
+      return NextResponse.json(
+        {
+          error:
+            "El texto no parece una descripción clínica válida. No se pudo identificar " +
+            "ninguna variable de la definición de caso de Brighton para SGB. " +
+            "Incluye datos como: debilidad en miembros (bilateralidad y carácter flácido), " +
+            "reflejos osteotendinosos, curso clínico (monofásico), tiempo hasta el nadir, " +
+            "resultados de LCR y de neuroconducción/EMG, y diagnósticos alternativos.",
+          notClinical: true,
+        },
+        { status: 422 }
+      );
+    }
+
     // ── Capa 3: Detección de inconsistencias (rawForm sin alterar) ────────────
     // ⚠ ORDEN OBLIGATORIO: validar ANTES de sanear.
     // autoFixConsistency() borraría la evidencia del conflicto.

@@ -525,7 +525,7 @@ export function classifyBrighton(form: GBSBrightonForm): BrightonResult {
 
     return {
       level: 2,
-      label: "Nivel 2 — Caso probable (certeza alta)",
+      label: "Nivel 2 — Caso probable",
       description:
         "Cumple todos los criterios clínicos Brighton con soporte paraclínico confirmado. " +
         (emgSupport && csfFull
@@ -563,7 +563,7 @@ export function classifyBrighton(form: GBSBrightonForm): BrightonResult {
 
   return {
     level: 3,
-    label: "Nivel 3 — Caso sospechoso (certeza moderada)",
+    label: "Nivel 3 — Caso sospechoso",
     description:
       "Cumple todos los criterios clínicos Brighton, pero no existe soporte paraclínico confirmado: " +
       "ningún criterio de LCR es positivo y NCS/EMG no es compatible o no se realizó.",

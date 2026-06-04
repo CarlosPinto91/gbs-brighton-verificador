@@ -168,6 +168,21 @@ export default function ClinicalChatbot() {
         const data = await res.json();
 
         if (!res.ok) {
+          // Errores de validación del propio texto (no clínico, demasiado largo,
+          // muy corto): mostrar el mensaje del servidor directamente, sin reintentar.
+          const isValidationError =
+            data.notClinical === true ||
+            res.status === 422 ||
+            res.status === 413 ||
+            res.status === 400;
+
+          if (isValidationError) {
+            setError(data.error || "El texto no es válido para el análisis.");
+            setLoading(false);
+            setRetryCount(0);
+            return;
+          }
+
           // Si es error de proveedor, reintentamos; si es otro error, salimos
           const isProviderError =
             data.error?.includes("proveedores") ||
