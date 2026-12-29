@@ -492,7 +492,7 @@ export async function extractFromClinicalText(
   const jsonObjMatch = cleanedContent.match(/\{[\s\S]*/);
   if (jsonObjMatch) cleanedContent = jsonObjMatch[0];
 
-  let variables: ExtractedVariable[] | null = null;
+  let variables: ExtractedVariable[];
 
   // Intento 1: parse completo
   try {

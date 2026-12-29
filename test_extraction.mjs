@@ -4,7 +4,7 @@
  *   1. Precisión / alucinaciones (casos con ground truth conocido)
  *   2. Carga concurrente (N requests simultáneos)
  *
- * Uso: node test_extraction.mjs
+ * Uso: bun run test:extraction (requiere servidor y proveedor configurado)
  */
 
 const BASE_URL = "http://localhost:3000/api/extract";
@@ -99,8 +99,8 @@ const TEST_CASES = [
     text: `Paciente de 70 años con hemiparesia derecha de inicio súbito hace 2 horas. TAC cerebral sin contraste muestra área hipodensa en territorio de arteria cerebral media izquierda. Diagnóstico: accidente cerebrovascular isquémico. Inicia trombolisis.`,
     expectedVars: {
       alternative_diagnosis_present: "yes",
-      limb_weakness_present: "yes",   // ✅ Correcto: hemiparesia SÍ es debilidad de miembro
-      weakness_bilateral: "no",       // ✅ Correcto: hemiparesia = unilateral → excluye SGB
+      limb_weakness_present: "yes", // ✅ Correcto: hemiparesia SÍ es debilidad de miembro
+      weakness_bilateral: "no", // ✅ Correcto: hemiparesia = unilateral → excluye SGB
     },
   },
 ];
@@ -157,13 +157,15 @@ async function runAccuracyTests() {
     const failures = [];
 
     for (const [varName, expected] of Object.entries(tc.expectedVars)) {
-      const found = vars.find(v => v.variable === varName);
+      const found = vars.find((v) => v.variable === varName);
       const actual = found?.value ?? "NOT_EXTRACTED";
       if (actual === expected) {
         varPassed++;
       } else {
         varFailed++;
-        failures.push(`    ✗ ${varName}: esperado="${expected}" actual="${actual}" evidence="${found?.evidence || "—"}"`);
+        failures.push(
+          `    ✗ ${varName}: esperado="${expected}" actual="${actual}" evidence="${found?.evidence || "—"}"`,
+        );
       }
     }
 
@@ -172,7 +174,7 @@ async function runAccuracyTests() {
     const passed = levelMatch && allVarsPassed;
 
     console.log(`  Variables: ${varPassed}/${varPassed + varFailed} correctas`);
-    if (failures.length > 0) failures.forEach(f => console.log(f));
+    if (failures.length > 0) failures.forEach((f) => console.log(f));
     console.log(`  Resultado: ${passed ? "✅ PASS" : "❌ FAIL"}`);
 
     results.push({ id: tc.id, passed, varPassed, varFailed, levelMatch, elapsed, model: modelUsed });
@@ -180,11 +182,13 @@ async function runAccuracyTests() {
 
   // Resumen
   const total = results.length;
-  const passed = results.filter(r => r.passed).length;
+  const passed = results.filter((r) => r.passed).length;
   const avgMs = Math.round(results.reduce((s, r) => s + (r.elapsed || 0), 0) / total);
 
   console.log("\n" + "─".repeat(70));
-  console.log(`  RESUMEN PRECISIÓN: ${passed}/${total} casos correctos (${Math.round(passed/total*100)}%)`);
+  console.log(
+    `  RESUMEN PRECISIÓN: ${passed}/${total} casos correctos (${Math.round((passed / total) * 100)}%)`,
+  );
   console.log(`  Latencia promedio: ${avgMs}ms`);
   console.log("─".repeat(70));
 
@@ -198,9 +202,7 @@ async function runConcurrencyTest(n) {
   console.log("═".repeat(70));
 
   const text = TEST_CASES[2].text; // Usa caso N3 (sin LCR/NCS) — texto bien conocido
-  const tasks = Array.from({ length: n }, (_, i) =>
-    callExtract(text, `CONC-${i + 1}`)
-  );
+  const tasks = Array.from({ length: n }, (_, i) => callExtract(text, `CONC-${i + 1}`));
 
   const t0 = Date.now();
   const results = await Promise.allSettled(tasks);
@@ -224,12 +226,10 @@ async function runConcurrencyTest(n) {
   const minMs = latencies.length ? Math.min(...latencies) : 0;
   const maxMs = latencies.length ? Math.max(...latencies) : 0;
   const avgMs = latencies.length ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length) : 0;
-  const p95 = latencies.length
-    ? latencies.sort((a, b) => a - b)[Math.floor(latencies.length * 0.95)]
-    : 0;
+  const p95 = latencies.length ? latencies.sort((a, b) => a - b)[Math.floor(latencies.length * 0.95)] : 0;
 
   console.log(`\n  Requests:       ${n}`);
-  console.log(`  Exitosos:       ${ok}/${n} (${Math.round(ok / n * 100)}%)`);
+  console.log(`  Exitosos:       ${ok}/${n} (${Math.round((ok / n) * 100)}%)`);
   console.log(`  Errores:        ${errors}`);
   console.log(`  Wall time:      ${wallTime}ms`);
   console.log(`  Latencia min:   ${minMs}ms`);
@@ -241,6 +241,35 @@ async function runConcurrencyTest(n) {
   return { n, ok, errors, wallTime, minMs, maxMs, avgMs, p95 };
 }
 
+// Caso que antes se lanzaba desde la suite del motor si había un servidor local.
+const E2E_TEXT = `
+Paciente masculino de 35 años con debilidad bilateral flácida en cuatro miembros,
+arreflexia generalizada, curso monofásico. Nadir al día 14. Sin diagnóstico alternativo.
+Punción lumbar: NO REALIZADA. Proteína en LCR: 148 mg/dL (elevada).
+Leucocitos en LCR: 3/mm³ (<50/mm³).
+NCS/EMG no realizados.
+`.trim();
+
+async function runConsistencyTest() {
+  const response = await callExtract(E2E_TEXT, "E2E-01");
+  if (!response.ok) {
+    console.error("E2E-01 · No se pudo verificar la respuesta de /api/extract.");
+    return false;
+  }
+
+  const { form, brighton } = response.data;
+  if (!form || !brighton) return false;
+  const conflict =
+    form.csf_done === "no" && (form.csf_protein_elevated !== "unknown" || form.csf_wbc_lt_50 !== "unknown");
+  if (!conflict) {
+    console.log("E2E-01 · El modelo no extrajo una contradicción de LCR. Caso no concluyente.");
+    return true;
+  }
+  const blocked = brighton.blocked === true && brighton.blocking_inconsistencies?.length > 0;
+  console.log(blocked ? "E2E-01 · Inconsistencia bloqueada." : "E2E-01 · Faltó el bloqueo.");
+  return blocked;
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 async function main() {
   console.log("\n🔬 GBS Brighton — Suite de pruebas automatizadas");
@@ -248,19 +277,21 @@ async function main() {
   console.log(`   Timestamp: ${new Date().toISOString()}`);
 
   // 1. Pruebas de precisión (secuencial para no saturar)
-  await runAccuracyTests();
+  const consistent = await runConsistencyTest();
+  const results = await runAccuracyTests();
+  if (!consistent || results.some((result) => !result.passed)) process.exitCode = 1;
 
   // 2. Pruebas de concurrencia escalonada
   for (const concLevel of [2, 5, 10]) {
     await runConcurrencyTest(concLevel);
     // Pequeña pausa entre niveles para no acumular rate limits
-    await new Promise(r => setTimeout(r, 3000));
+    await new Promise((r) => setTimeout(r, 3000));
   }
 
-  console.log("\n✅ Suite completada.\n");
+  console.log("\nSuite completada.\n");
 }
 
-main().catch(err => {
+main().catch((err) => {
   console.error("Error fatal:", err);
   process.exit(1);
 });

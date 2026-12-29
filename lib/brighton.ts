@@ -346,7 +346,7 @@ export function classifyBrighton(form: GBSBrightonForm): BrightonResult {
     };
   }
   const exclusions       = detectExclusions(form);
-  const { met: clinicalMet, missing: clinicalMissing } = hasClinicalCriteria(form);
+  const { missing: clinicalMissing } = hasClinicalCriteria(form);
   const csfFull          = hasCSFFullSupport(form);
   const csfPartial       = hasCSFPartialSupport(form);  // ⚠ true también cuando csfFull=true
   const emgSupport       = hasEMGSupport(form);
@@ -487,7 +487,7 @@ export function classifyBrighton(form: GBSBrightonForm): BrightonResult {
       form,
     };
   }
-  // A partir de aquí: clinicalMet === true y exclusions.length === 0
+  // A partir de aquí se cumplen los criterios clínicos y no hay exclusiones.
 
   // ── Nivel 1: Clínica + EMG + LCR completo ────────────────────────────────
   if (emgSupport && csfFull) {
