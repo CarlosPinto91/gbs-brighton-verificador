@@ -53,10 +53,7 @@ const LEVEL_CONFIG = {
   },
 };
 
-export default function BrightonResultPanel({
-  result,
-  showExport = true,
-}: BrightonResultPanelProps) {
+export default function BrightonResultPanel({ result, showExport = true }: BrightonResultPanelProps) {
   void showExport;
 
   // ── Estado bloqueado por inconsistencias ────────────────────────────────────
@@ -79,8 +76,8 @@ export default function BrightonResultPanel({
                 Error de consistencia de datos
               </h3>
               <p className="text-sm leading-relaxed" style={{ color: "#7f1d1d" }}>
-                No es posible clasificar el caso hasta corregir las inconsistencias
-                detectadas en los datos registrados.
+                No es posible clasificar el caso hasta corregir las inconsistencias detectadas en los datos
+                registrados.
               </p>
             </div>
           </div>
@@ -112,9 +109,8 @@ export default function BrightonResultPanel({
               color: "#9f1239",
             }}
           >
-            💡 <strong>Cómo corregir:</strong> revise los campos en conflicto e indique un valor
-            coherente. Por ejemplo, si el estudio no se realizó, los subcampos deben quedar
-            en «Desconocido».
+            💡 <strong>Cómo corregir:</strong> revise los campos en conflicto e indique un valor coherente.
+            Por ejemplo, si el estudio no se realizó, los subcampos deben quedar en «Desconocido».
           </p>
         </div>
       </div>
@@ -202,10 +198,7 @@ export default function BrightonResultPanel({
 
       {/* ── Razones de exclusión (nivel 5) ── */}
       {result.exclusion_reasons.length > 0 && (
-        <div
-          className="card p-4"
-          style={{ borderColor: "rgba(220,38,38,0.2)" }}
-        >
+        <div className="card p-4" style={{ borderColor: "rgba(220,38,38,0.2)" }}>
           <p className="section-label mb-3" style={{ color: "#dc2626" }}>
             Razones de exclusión
           </p>

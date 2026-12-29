@@ -46,17 +46,18 @@
  *   info suficiente que no cumple la definición, incl. criterio clínico ausente).
  */
 
-import {
-  GBSBrightonForm,
-  BrightonResult,
-  Ternary,
-  VARIABLE_LABELS,
-} from "./types";
+import { GBSBrightonForm, BrightonResult, Ternary, VARIABLE_LABELS } from "./types";
 
 // ── Helpers primitivos ────────────────────────────────────────────────────────
-function isYes(val: Ternary): boolean     { return val === "yes"; }
-function isNo(val: Ternary): boolean      { return val === "no"; }
-function isUnknown(val: Ternary): boolean { return val === "unknown"; }
+function isYes(val: Ternary): boolean {
+  return val === "yes";
+}
+function isNo(val: Ternary): boolean {
+  return val === "no";
+}
+function isUnknown(val: Ternary): boolean {
+  return val === "unknown";
+}
 
 // ── Criterios clínicos (C1-C6 + D1) ──────────────────────────────────────────
 function hasClinicalCriteria(form: GBSBrightonForm): {
@@ -64,22 +65,20 @@ function hasClinicalCriteria(form: GBSBrightonForm): {
   missing: string[];
 } {
   const required: { key: keyof GBSBrightonForm; mustBe: "yes" | "no" }[] = [
-    { key: "limb_weakness_present",                  mustBe: "yes" },
-    { key: "weakness_bilateral",                      mustBe: "yes" },
-    { key: "weakness_flaccid",                        mustBe: "yes" },
+    { key: "limb_weakness_present", mustBe: "yes" },
+    { key: "weakness_bilateral", mustBe: "yes" },
+    { key: "weakness_flaccid", mustBe: "yes" },
     { key: "reflexes_decreased_absent_in_weak_limbs", mustBe: "yes" },
-    { key: "monophasic_course",                       mustBe: "yes" },
-    { key: "nadir_12h_to_28d",                        mustBe: "yes" },
-    { key: "alternative_diagnosis_present",           mustBe: "no"  },
+    { key: "monophasic_course", mustBe: "yes" },
+    { key: "nadir_12h_to_28d", mustBe: "yes" },
+    { key: "alternative_diagnosis_present", mustBe: "no" },
   ];
 
   const missing: string[] = [];
   for (const { key, mustBe } of required) {
     const val = form[key];
-    if (mustBe === "yes" && !isYes(val))
-      missing.push(VARIABLE_LABELS[key]);
-    if (mustBe === "no" && !isNo(val))
-      missing.push(`${VARIABLE_LABELS[key]} (debe estar ausente)`);
+    if (mustBe === "yes" && !isYes(val)) missing.push(VARIABLE_LABELS[key]);
+    if (mustBe === "no" && !isNo(val)) missing.push(`${VARIABLE_LABELS[key]} (debe estar ausente)`);
   }
   return { met: missing.length === 0, missing };
 }
@@ -91,11 +90,7 @@ function hasClinicalCriteria(form: GBSBrightonForm): {
  * Necesario para Nivel 1 (junto con EMG).
  */
 function hasCSFFullSupport(form: GBSBrightonForm): boolean {
-  return (
-    isYes(form.csf_done) &&
-    isYes(form.csf_protein_elevated) &&
-    isYes(form.csf_wbc_lt_50)
-  );
+  return isYes(form.csf_done) && isYes(form.csf_protein_elevated) && isYes(form.csf_wbc_lt_50);
 }
 
 /**
@@ -112,10 +107,10 @@ function hasCSFFullSupport(form: GBSBrightonForm): boolean {
  */
 function hasCSFPartialSupport(form: GBSBrightonForm): boolean {
   if (!isYes(form.csf_done)) return false;
-  const proteinPos  = isYes(form.csf_protein_elevated);
-  const wbcPos      = isYes(form.csf_wbc_lt_50);
-  const bothNeg     = isNo(form.csf_protein_elevated) && isNo(form.csf_wbc_lt_50);
-  const neitherPos  = !proteinPos && !wbcPos;
+  const proteinPos = isYes(form.csf_protein_elevated);
+  const wbcPos = isYes(form.csf_wbc_lt_50);
+  const bothNeg = isNo(form.csf_protein_elevated) && isNo(form.csf_wbc_lt_50);
+  const neitherPos = !proteinPos && !wbcPos;
   return (proteinPos || wbcPos) && !bothNeg && !neitherPos;
 }
 
@@ -124,12 +119,16 @@ function hasCSFPartialSupport(form: GBSBrightonForm): boolean {
  */
 function describeLCR(form: GBSBrightonForm): string {
   if (!isYes(form.csf_done)) return "LCR no realizado";
-  const p = isYes(form.csf_protein_elevated) ? "Proteína elevada ✓"
-           : isNo(form.csf_protein_elevated)  ? "Proteína normal ✗"
-           : "Proteína no disponible";
-  const w = isYes(form.csf_wbc_lt_50) ? "Leucocitos <50/mm³ ✓"
-           : isNo(form.csf_wbc_lt_50)  ? "Leucocitos ≥50/mm³ ✗"
-           : "Leucocitos no disponibles";
+  const p = isYes(form.csf_protein_elevated)
+    ? "Proteína elevada ✓"
+    : isNo(form.csf_protein_elevated)
+      ? "Proteína normal ✗"
+      : "Proteína no disponible";
+  const w = isYes(form.csf_wbc_lt_50)
+    ? "Leucocitos <50/mm³ ✓"
+    : isNo(form.csf_wbc_lt_50)
+      ? "Leucocitos ≥50/mm³ ✗"
+      : "Leucocitos no disponibles";
   return `${p} · ${w}`;
 }
 
@@ -140,9 +139,9 @@ function hasEMGSupport(form: GBSBrightonForm): boolean {
 }
 
 function describeEMG(form: GBSBrightonForm): string {
-  if (!isYes(form.ncs_emg_done))          return "NCS/EMG no realizado";
+  if (!isYes(form.ncs_emg_done)) return "NCS/EMG no realizado";
   if (isYes(form.ncs_emg_compatible_gbs)) return "NCS/EMG compatible con SGB ✓";
-  if (isNo(form.ncs_emg_compatible_gbs))  return "NCS/EMG no compatible ✗";
+  if (isNo(form.ncs_emg_compatible_gbs)) return "NCS/EMG no compatible ✗";
   return "NCS/EMG: resultado de compatibilidad no disponible";
 }
 
@@ -154,18 +153,13 @@ function describeEMG(form: GBSBrightonForm): string {
  * como para los mensajes de la UI.
  */
 const CRITERIA_ABSENT_LABELS: Partial<Record<keyof GBSBrightonForm, string>> = {
-  limb_weakness_present:
-    "Ausencia de debilidad en miembros (criterio de inclusión primario no cumplido)",
-  weakness_bilateral:
-    "Debilidad no bilateral — Brighton requiere compromiso bilateral de miembros",
-  weakness_flaccid:
-    "Debilidad no flácida (espástica, mixta o no compatible)",
+  limb_weakness_present: "Ausencia de debilidad en miembros (criterio de inclusión primario no cumplido)",
+  weakness_bilateral: "Debilidad no bilateral — Brighton requiere compromiso bilateral de miembros",
+  weakness_flaccid: "Debilidad no flácida (espástica, mixta o no compatible)",
   reflexes_decreased_absent_in_weak_limbs:
     "Reflejos normales o aumentados en miembros con debilidad — incompatible con SGB",
-  monophasic_course:
-    "Curso clínico no monofásico (fluctuante, con recaída o progresión secundaria)",
-  nadir_12h_to_28d:
-    "Tiempo hasta el nadir fuera del intervalo Brighton (12 h a 28 días)",
+  monophasic_course: "Curso clínico no monofásico (fluctuante, con recaída o progresión secundaria)",
+  nadir_12h_to_28d: "Tiempo hasta el nadir fuera del intervalo Brighton (12 h a 28 días)",
 };
 
 const CLINICAL_INCLUSION_KEYS: (keyof GBSBrightonForm)[] = [
@@ -227,9 +221,7 @@ function hasInsufficientInfo(form: GBSBrightonForm): boolean {
 }
 
 function getMissingCritical(form: GBSBrightonForm): string[] {
-  return CRITICAL_KEYS
-    .filter((k) => isUnknown(form[k]))
-    .map((k) => VARIABLE_LABELS[k]);
+  return CRITICAL_KEYS.filter((k) => isUnknown(form[k])).map((k) => VARIABLE_LABELS[k]);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -241,25 +233,25 @@ function getMissingCritical(form: GBSBrightonForm): string[] {
  * Si el controlador = "no", los dependientes deben ser "unknown".
  */
 const DEPENDENCY_RULES: Array<{
-  controller:  keyof GBSBrightonForm;
-  dependents:  Array<keyof GBSBrightonForm>;
-  label:       string;
+  controller: keyof GBSBrightonForm;
+  dependents: Array<keyof GBSBrightonForm>;
+  label: string;
 }> = [
   {
     controller: "csf_done",
     dependents: ["csf_protein_elevated", "csf_wbc_lt_50"],
-    label:      "LCR realizado",
+    label: "LCR realizado",
   },
   {
     controller: "ncs_emg_done",
     dependents: ["ncs_emg_compatible_gbs"],
-    label:      "Neuroconducción/EMG realizado",
+    label: "Neuroconducción/EMG realizado",
   },
 ];
 
 const DEPENDENT_LABELS: Partial<Record<keyof GBSBrightonForm, string>> = {
-  csf_protein_elevated:  "Proteína en LCR elevada",
-  csf_wbc_lt_50:         "Leucocitos en LCR <50/mm³",
+  csf_protein_elevated: "Proteína en LCR elevada",
+  csf_wbc_lt_50: "Leucocitos en LCR <50/mm³",
   ncs_emg_compatible_gbs: "NCS/EMG compatible con SGB",
 };
 
@@ -275,12 +267,12 @@ export function validateConsistency(form: GBSBrightonForm): string[] {
     if (isNo(form[rule.controller])) {
       for (const dep of rule.dependents) {
         if (!isUnknown(form[dep])) {
-          const depLabel  = DEPENDENT_LABELS[dep] ?? dep;
-          const depValue  = form[dep] === "yes" ? "Sí" : "No";
+          const depLabel = DEPENDENT_LABELS[dep] ?? dep;
+          const depValue = form[dep] === "yes" ? "Sí" : "No";
           violations.push(
             `"${rule.label}" está marcado como No realizado, pero "${depLabel}" ` +
-            `tiene un valor registrado (${depValue}). ` +
-            `Corrija uno de los dos campos antes de clasificar.`
+              `tiene un valor registrado (${depValue}). ` +
+              `Corrija uno de los dos campos antes de clasificar.`,
           );
         }
       }
@@ -308,9 +300,7 @@ export function autoFixConsistency(form: GBSBrightonForm): {
       for (const dep of rule.dependents) {
         if (!isUnknown(fixed[dep])) {
           const depLabel = DEPENDENT_LABELS[dep] ?? dep;
-          corrections.push(
-            `"${depLabel}" reiniciado a desconocido porque "${rule.label}" = No realizado.`
-          );
+          corrections.push(`"${depLabel}" reiniciado a desconocido porque "${rule.label}" = No realizado.`);
           (fixed as Record<string, string>)[dep] = "unknown";
         }
       }
@@ -345,35 +335,26 @@ export function classifyBrighton(form: GBSBrightonForm): BrightonResult {
       form,
     };
   }
-  const exclusions       = detectExclusions(form);
+  const exclusions = detectExclusions(form);
   const { missing: clinicalMissing } = hasClinicalCriteria(form);
-  const csfFull          = hasCSFFullSupport(form);
-  const csfPartial       = hasCSFPartialSupport(form);  // ⚠ true también cuando csfFull=true
-  const emgSupport       = hasEMGSupport(form);
+  const csfFull = hasCSFFullSupport(form);
+  const csfPartial = hasCSFPartialSupport(form); // ⚠ true también cuando csfFull=true
+  const emgSupport = hasEMGSupport(form);
   const insufficientInfo = hasInsufficientInfo(form);
 
   // ── Criterios cumplidos ───────────────────────────────────────────────────
   const criteria_met: string[] = [];
-  if (isYes(form.limb_weakness_present))
-    criteria_met.push(VARIABLE_LABELS.limb_weakness_present);
-  if (isYes(form.weakness_bilateral))
-    criteria_met.push(VARIABLE_LABELS.weakness_bilateral);
-  if (isYes(form.weakness_flaccid))
-    criteria_met.push(VARIABLE_LABELS.weakness_flaccid);
+  if (isYes(form.limb_weakness_present)) criteria_met.push(VARIABLE_LABELS.limb_weakness_present);
+  if (isYes(form.weakness_bilateral)) criteria_met.push(VARIABLE_LABELS.weakness_bilateral);
+  if (isYes(form.weakness_flaccid)) criteria_met.push(VARIABLE_LABELS.weakness_flaccid);
   if (isYes(form.reflexes_decreased_absent_in_weak_limbs))
     criteria_met.push(VARIABLE_LABELS.reflexes_decreased_absent_in_weak_limbs);
-  if (isYes(form.monophasic_course))
-    criteria_met.push(VARIABLE_LABELS.monophasic_course);
-  if (isYes(form.nadir_12h_to_28d))
-    criteria_met.push(VARIABLE_LABELS.nadir_12h_to_28d);
-  if (isNo(form.alternative_diagnosis_present))
-    criteria_met.push("Diagnóstico alternativo ausente");
-  if (csfFull)
-    criteria_met.push("LCR completamente compatible (proteína elevada + leucocitos <50/mm³)");
-  else if (csfPartial)
-    criteria_met.push(`LCR con soporte parcial — ${describeLCR(form)}`);
-  if (emgSupport)
-    criteria_met.push("NCS/EMG compatible con SGB");
+  if (isYes(form.monophasic_course)) criteria_met.push(VARIABLE_LABELS.monophasic_course);
+  if (isYes(form.nadir_12h_to_28d)) criteria_met.push(VARIABLE_LABELS.nadir_12h_to_28d);
+  if (isNo(form.alternative_diagnosis_present)) criteria_met.push("Diagnóstico alternativo ausente");
+  if (csfFull) criteria_met.push("LCR completamente compatible (proteína elevada + leucocitos <50/mm³)");
+  else if (csfPartial) criteria_met.push(`LCR con soporte parcial — ${describeLCR(form)}`);
+  if (emgSupport) criteria_met.push("NCS/EMG compatible con SGB");
 
   // ── Criterios faltantes/incumplidos ───────────────────────────────────────────────────
   const criteria_missing: string[] = [...clinicalMissing];
@@ -384,14 +365,12 @@ export function classifyBrighton(form: GBSBrightonForm): BrightonResult {
       criteria_missing.push(
         isNo(form.csf_protein_elevated)
           ? "Proteína en LCR no elevada"
-          : "Proteína en LCR: resultado no disponible"
+          : "Proteína en LCR: resultado no disponible",
       );
     }
     if (!isYes(form.csf_wbc_lt_50)) {
       criteria_missing.push(
-        isNo(form.csf_wbc_lt_50)
-          ? "Leucocitos en LCR ≥50/mm³"
-          : "Leucocitos en LCR: resultado no disponible"
+        isNo(form.csf_wbc_lt_50) ? "Leucocitos en LCR ≥50/mm³" : "Leucocitos en LCR: resultado no disponible",
       );
     }
   }
@@ -401,7 +380,7 @@ export function classifyBrighton(form: GBSBrightonForm): BrightonResult {
     criteria_missing.push(
       isNo(form.ncs_emg_compatible_gbs)
         ? "NCS/EMG no compatible con SGB"
-        : "NCS/EMG: compatibilidad no confirmada"
+        : "NCS/EMG: compatibilidad no confirmada",
     );
   }
 
@@ -474,12 +453,10 @@ export function classifyBrighton(form: GBSBrightonForm): BrightonResult {
       label: "Nivel 4 — Información insuficiente",
       description:
         "No hay información suficiente para clasificar el caso en ningún nivel de certeza " +
-        "Brighton (1–3) ni para descartarlo (Nivel 5). " + missingDesc,
+        "Brighton (1–3) ni para descartarlo (Nivel 5). " +
+        missingDesc,
       criteria_met,
-      criteria_missing: [
-        ...criteria_missing,
-        ...missingItems.filter((m) => !criteria_missing.includes(m)),
-      ],
+      criteria_missing: [...criteria_missing, ...missingItems.filter((m) => !criteria_missing.includes(m))],
       exclusion_reasons: [],
       clinical_support:
         "Complete la información sobre los criterios clínicos faltantes o ambiguos antes de clasificar.",
@@ -523,13 +500,13 @@ export function classifyBrighton(form: GBSBrightonForm): BrightonResult {
     } else if (csfPartial) {
       supportDesc.push(`LCR con soporte parcial: ${describeLCR(form)}`);
       missingForLevel1.push(
-        "LCR incompleto — se requieren proteína elevada Y leucocitos <50/mm³ para Nivel 1"
+        "LCR incompleto — se requieren proteína elevada Y leucocitos <50/mm³ para Nivel 1",
       );
     } else {
       missingForLevel1.push(
         isYes(form.csf_done)
           ? `LCR realizado sin criterios positivos: ${describeLCR(form)}`
-          : "LCR no realizado"
+          : "LCR no realizado",
       );
     }
 
@@ -566,9 +543,7 @@ export function classifyBrighton(form: GBSBrightonForm): BrightonResult {
     missingParaclinical.push("LCR no realizado");
   } else {
     // csf_done=yes pero ningún criterio positivo (ambos unknown o ambos no/unknown sin positivo)
-    missingParaclinical.push(
-      `LCR realizado sin criterios positivos confirmados: ${describeLCR(form)}`
-    );
+    missingParaclinical.push(`LCR realizado sin criterios positivos confirmados: ${describeLCR(form)}`);
   }
 
   return {
@@ -591,17 +566,17 @@ export function classifyBrighton(form: GBSBrightonForm): BrightonResult {
 // ── Formulario vacío ──────────────────────────────────────────────────────────
 export function getEmptyForm(): GBSBrightonForm {
   return {
-    limb_weakness_present:                  "unknown",
-    weakness_bilateral:                      "unknown",
-    weakness_flaccid:                        "unknown",
+    limb_weakness_present: "unknown",
+    weakness_bilateral: "unknown",
+    weakness_flaccid: "unknown",
     reflexes_decreased_absent_in_weak_limbs: "unknown",
-    monophasic_course:                       "unknown",
-    nadir_12h_to_28d:                        "unknown",
-    alternative_diagnosis_present:           "unknown",
-    csf_done:                                "unknown",
-    csf_protein_elevated:                    "unknown",
-    csf_wbc_lt_50:                           "unknown",
-    ncs_emg_done:                            "unknown",
-    ncs_emg_compatible_gbs:                  "unknown",
+    monophasic_course: "unknown",
+    nadir_12h_to_28d: "unknown",
+    alternative_diagnosis_present: "unknown",
+    csf_done: "unknown",
+    csf_protein_elevated: "unknown",
+    csf_wbc_lt_50: "unknown",
+    ncs_emg_done: "unknown",
+    ncs_emg_compatible_gbs: "unknown",
   };
 }

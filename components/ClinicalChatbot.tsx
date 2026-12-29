@@ -88,9 +88,13 @@ function buildPreloadedResult(ex: ExampleCase): ChatbotAnalysisResult {
   const completeness_score = Math.round((filled / allKeys.length) * 100);
 
   const criticalKeys: (keyof GBSBrightonForm)[] = [
-    "limb_weakness_present", "weakness_bilateral", "weakness_flaccid",
-    "reflexes_decreased_absent_in_weak_limbs", "monophasic_course",
-    "nadir_12h_to_28d", "alternative_diagnosis_present",
+    "limb_weakness_present",
+    "weakness_bilateral",
+    "weakness_flaccid",
+    "reflexes_decreased_absent_in_weak_limbs",
+    "monophasic_course",
+    "nadir_12h_to_28d",
+    "alternative_diagnosis_present",
   ];
 
   return {
@@ -103,12 +107,8 @@ function buildPreloadedResult(ex: ExampleCase): ChatbotAnalysisResult {
     form,
     brighton,
     completeness: {
-      missing_variables: allKeys
-        .filter((k) => form[k] === "unknown")
-        .map((k) => VARIABLE_LABELS[k]),
-      critical_missing: criticalKeys
-        .filter((k) => form[k] === "unknown")
-        .map((k) => VARIABLE_LABELS[k]),
+      missing_variables: allKeys.filter((k) => form[k] === "unknown").map((k) => VARIABLE_LABELS[k]),
+      critical_missing: criticalKeys.filter((k) => form[k] === "unknown").map((k) => VARIABLE_LABELS[k]),
       inconsistencies: [],
       completeness_score,
     },
@@ -139,7 +139,7 @@ export default function ClinicalChatbot() {
     if (text.length > MAX_TEXT_LENGTH) {
       setError(
         `El texto excede el máximo de ${MAX_TEXT_LENGTH.toLocaleString("es")} caracteres. ` +
-          "Resume la historia clínica a la información relevante."
+          "Resume la historia clínica a la información relevante.",
       );
       return;
     }
@@ -171,10 +171,7 @@ export default function ClinicalChatbot() {
           // Errores de validación del propio texto (no clínico, demasiado largo,
           // muy corto): mostrar el mensaje del servidor directamente, sin reintentar.
           const isValidationError =
-            data.notClinical === true ||
-            res.status === 422 ||
-            res.status === 413 ||
-            res.status === 400;
+            data.notClinical === true || res.status === 422 || res.status === 413 || res.status === 400;
 
           if (isValidationError) {
             setError(data.error || "El texto no es válido para el análisis.");
@@ -218,9 +215,7 @@ export default function ClinicalChatbot() {
     // Todos los intentos fallaron
     setLoading(false);
     setRetryCount(0);
-    setError(
-      "El servicio está temporalmente saturado. Por favor, intente de nuevo en unos segundos."
-    );
+    setError("El servicio está temporalmente saturado. Por favor, intente de nuevo en unos segundos.");
   };
 
   const handleLoadExample = (ex: ExampleCase) => {
@@ -245,16 +240,18 @@ export default function ClinicalChatbot() {
     result && result.completeness.completeness_score >= 80
       ? "#059669"
       : result && result.completeness.completeness_score >= 50
-      ? "#d97706"
-      : "#dc2626";
+        ? "#d97706"
+        : "#dc2626";
 
   return (
     <div className="space-y-5">
-
       {/* ── Instrucción clínica ── */}
       <div
         className="rounded-xl p-4 text-sm"
-        style={{ background: "color-mix(in oklab, var(--brand-primary) 5%, var(--surface-card))", border: "1px solid color-mix(in oklab, var(--brand-primary) 18%, transparent)" }}
+        style={{
+          background: "color-mix(in oklab, var(--brand-primary) 5%, var(--surface-card))",
+          border: "1px solid color-mix(in oklab, var(--brand-primary) 18%, transparent)",
+        }}
       >
         <div className="flex items-start gap-3">
           <span className="text-lg shrink-0">📝</span>
@@ -268,9 +265,8 @@ export default function ClinicalChatbot() {
               <strong>reflejos osteotendinosos</strong>, <strong>curso clínico</strong> (monofásico o
               fluctuante), <strong>tiempo hasta el nadir</strong>, resultados del{" "}
               <strong>líquido cefalorraquídeo (LCR)</strong>, resultados de{" "}
-              <strong>neuroconducción / EMG</strong> y, si los hay,{" "}
-              <strong>diagnósticos alternativos</strong>. Si esta información no está presente, el sistema
-              no podrá completar la clasificación.
+              <strong>neuroconducción / EMG</strong> y, si los hay, <strong>diagnósticos alternativos</strong>
+              . Si esta información no está presente, el sistema no podrá completar la clasificación.
             </p>
             {/* Aviso de privacidad */}
             <p
@@ -281,10 +277,9 @@ export default function ClinicalChatbot() {
                 color: "#92400e",
               }}
             >
-              🔒 <strong>Recomendación de privacidad:</strong> aunque esta herramienta no almacena
-              información clínica ni personal, se recomienda omitir datos identificables del paciente
-              (nombre, cédula, fecha de nacimiento, institución) que no sean necesarios para la
-              evaluación diagnóstica.
+              🔒 <strong>Recomendación de privacidad:</strong> aunque esta herramienta no almacena información
+              clínica ni personal, se recomienda omitir datos identificables del paciente (nombre, cédula,
+              fecha de nacimiento, institución) que no sean necesarios para la evaluación diagnóstica.
             </p>
           </div>
         </div>
@@ -336,7 +331,11 @@ export default function ClinicalChatbot() {
         {error && (
           <div
             className="flex items-start gap-2 text-sm rounded-lg p-3"
-            style={{ background: "rgba(220,38,38,0.06)", border: "1px solid rgba(220,38,38,0.2)", color: "#dc2626" }}
+            style={{
+              background: "rgba(220,38,38,0.06)",
+              border: "1px solid rgba(220,38,38,0.2)",
+              color: "#dc2626",
+            }}
           >
             <span className="shrink-0">⚠</span>
             <span>{error}</span>
@@ -351,9 +350,15 @@ export default function ClinicalChatbot() {
             id="analyze-btn"
           >
             {loading ? (
-              <><div className="spinner" /><span>Analizando...</span></>
+              <>
+                <div className="spinner" />
+                <span>Analizando...</span>
+              </>
             ) : (
-              <><span>🔍</span><span>Analizar con IA</span></>
+              <>
+                <span>🔍</span>
+                <span>Analizar con IA</span>
+              </>
             )}
           </button>
           {(text || result) && (
@@ -369,7 +374,10 @@ export default function ClinicalChatbot() {
         <div className="card p-8 flex flex-col items-center gap-4 animate-fade-in">
           <div
             className="w-12 h-12 rounded-full border-2 animate-spin"
-            style={{ borderColor: "color-mix(in oklab, var(--brand-primary) 25%, transparent)", borderTopColor: "var(--brand-primary)" }}
+            style={{
+              borderColor: "color-mix(in oklab, var(--brand-primary) 25%, transparent)",
+              borderTopColor: "var(--brand-primary)",
+            }}
           />
           <div className="text-center">
             <p className="font-medium" style={{ color: "var(--text-primary)" }}>
@@ -387,7 +395,6 @@ export default function ClinicalChatbot() {
       {/* ── Resultado ── */}
       {result && !loading && (
         <div ref={resultRef} className="space-y-4 animate-slide-up">
-
           {/* Banner de ejemplo precargado */}
           {isPreloaded && !result.brighton.blocked && (
             <div
@@ -400,8 +407,8 @@ export default function ClinicalChatbot() {
             >
               <span>⚡</span>
               <span>
-                <strong>Ejemplo precargado:</strong> clasificación instantánea sin IA. Los campos estructurados
-                fueron definidos manualmente para este caso de referencia.
+                <strong>Ejemplo precargado:</strong> clasificación instantánea sin IA. Los campos
+                estructurados fueron definidos manualmente para este caso de referencia.
               </span>
             </div>
           )}
@@ -420,8 +427,8 @@ export default function ClinicalChatbot() {
                   color: "#64748b",
                 }}
               >
-                📋 El sistema extrajo los siguientes valores del texto clínico, pero detectó un
-                conflicto que impide clasificar. Corrija la inconsistencia en el texto y vuelva a analizar.
+                📋 El sistema extrajo los siguientes valores del texto clínico, pero detectó un conflicto que
+                impide clasificar. Corrija la inconsistencia en el texto y vuelva a analizar.
               </div>
             </div>
           ) : (
@@ -430,99 +437,118 @@ export default function ClinicalChatbot() {
                   En 5b (incompatibilidad clínica) se muestra para ver el desglose completo,
                   incluido el estado de LCR y NCS/EMG. */}
               {!(result.brighton.level === 5 && result.form?.alternative_diagnosis_present === "yes") && (
-              <div className="card p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <p className="section-label">Completitud diagnóstica</p>
-                  <span className="text-lg font-bold" style={{ color: completenessColor }}>
-                    {result.completeness.completeness_score}%
-                  </span>
-                </div>
-                <div className="progress-bar mb-3">
-                  <div
-                    className="progress-fill"
-                    style={{ width: `${result.completeness.completeness_score}%`, background: completenessColor }}
-                  />
-                </div>
-
-                {/* Variables como chips */}
-                <div className="grid grid-cols-2 gap-2 mb-3">
-                  {result.extraction.variables.map((v, i) => (
+                <div className="card p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="section-label">Completitud diagnóstica</p>
+                    <span className="text-lg font-bold" style={{ color: completenessColor }}>
+                      {result.completeness.completeness_score}%
+                    </span>
+                  </div>
+                  <div className="progress-bar mb-3">
                     <div
-                      key={i}
-                      className="flex items-center justify-between gap-2 px-2 py-1.5 rounded text-xs"
+                      className="progress-fill"
                       style={{
-                        background:
-                          v.value === "yes" ? "rgba(5,150,105,0.07)"
-                          : v.value === "no" ? "rgba(220,38,38,0.06)"
-                          : "rgba(148,163,184,0.08)",
-                        border: `1px solid ${
-                          v.value === "yes" ? "rgba(5,150,105,0.2)"
-                          : v.value === "no" ? "rgba(220,38,38,0.15)"
-                          : "rgba(148,163,184,0.2)"}`,
+                        width: `${result.completeness.completeness_score}%`,
+                        background: completenessColor,
+                      }}
+                    />
+                  </div>
+
+                  {/* Variables como chips */}
+                  <div className="grid grid-cols-2 gap-2 mb-3">
+                    {result.extraction.variables.map((v, i) => (
+                      <div
+                        key={i}
+                        className="flex items-center justify-between gap-2 px-2 py-1.5 rounded text-xs"
+                        style={{
+                          background:
+                            v.value === "yes"
+                              ? "rgba(5,150,105,0.07)"
+                              : v.value === "no"
+                                ? "rgba(220,38,38,0.06)"
+                                : "rgba(148,163,184,0.08)",
+                          border: `1px solid ${
+                            v.value === "yes"
+                              ? "rgba(5,150,105,0.2)"
+                              : v.value === "no"
+                                ? "rgba(220,38,38,0.15)"
+                                : "rgba(148,163,184,0.2)"
+                          }`,
+                        }}
+                      >
+                        <span
+                          style={{
+                            color: v.value === "yes" ? "#059669" : v.value === "no" ? "#dc2626" : "#94a3b8",
+                          }}
+                        >
+                          {VARIABLE_LABELS[v.variable as keyof typeof VARIABLE_LABELS] || v.variable}
+                        </span>
+                        <span
+                          className="font-bold shrink-0"
+                          style={{
+                            color: v.value === "yes" ? "#059669" : v.value === "no" ? "#dc2626" : "#cbd5e1",
+                          }}
+                        >
+                          {v.value === "yes" ? "Sí" : v.value === "no" ? "No" : "?"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {result.completeness.critical_missing.length > 0 &&
+                    (() => {
+                      // Genera mensajes espec\u00edficos por variable (solo capa UX)
+                      const form = result.brighton.form;
+                      const specificMessages: string[] = result.completeness.critical_missing.map((label) => {
+                        const lc = label.toLowerCase();
+                        if (lc.includes("reflejo")) {
+                          if (form?.limb_weakness_present === "yes") {
+                            return "\u26a0\ufe0f Reflejos en miembros d\u00e9biles sin confirmar: el texto describe debilidad pero no precisa si los reflejos est\u00e1n disminuidos o ausentes en esos mismos segmentos";
+                          }
+                          return "\u26a0\ufe0f Reflejos osteotendinosos no confirmados: especifique si est\u00e1n disminuidos o ausentes en miembros con debilidad";
+                        }
+                        if (lc.includes("nadir") || lc.includes("tiempo hasta")) {
+                          return "\u26a0\ufe0f Nadir no confirmado: evite expresiones ambiguas como \u201caproximadamente\u201d o \u201calrededor de\u201d; especifique el d\u00eda exacto o el rango";
+                        }
+                        if (lc.includes("monof\u00e1sico") || lc.includes("curso cl\u00ednico")) {
+                          return "\u26a0\ufe0f Curso cl\u00ednico no confirmado como monof\u00e1sico: especifique si hubo recidivas, fluctuaciones o progresi\u00f3n secundaria";
+                        }
+                        if (lc.includes("bilateral")) {
+                          return "\u26a0\ufe0f Bilateralidad de la debilidad no confirmada: indique si el compromiso motor afecta ambos lados del cuerpo";
+                        }
+                        if (lc.includes("alternativo")) {
+                          return "\u26a0\ufe0f Diagn\u00f3stico alternativo sin aclarar: indique expl\u00edcitamente si hay o no un diagn\u00f3stico alternativo confirmado";
+                        }
+                        return `\u26a0\ufe0f ${label}: informaci\u00f3n insuficiente o ambigua para clasificar`;
+                      });
+                      return (
+                        <div className="space-y-1 mt-1">
+                          {specificMessages.map((msg, i) => (
+                            <div key={i} className="clinical-warning">
+                              <div>{msg}</div>
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+
+                  {result.completeness.inconsistencies.length > 0 && (
+                    <div
+                      className="mt-2 text-xs flex items-start gap-2 rounded p-2"
+                      style={{
+                        background: "rgba(217,119,6,0.06)",
+                        border: "1px solid rgba(217,119,6,0.2)",
+                        color: "#92400e",
                       }}
                     >
-                      <span style={{ color: v.value === "yes" ? "#059669" : v.value === "no" ? "#dc2626" : "#94a3b8" }}>
-                        {VARIABLE_LABELS[v.variable as keyof typeof VARIABLE_LABELS] || v.variable}
-                      </span>
-                      <span
-                        className="font-bold shrink-0"
-                        style={{ color: v.value === "yes" ? "#059669" : v.value === "no" ? "#dc2626" : "#cbd5e1" }}
-                      >
-                        {v.value === "yes" ? "Sí" : v.value === "no" ? "No" : "?"}
-                      </span>
+                      <span className="shrink-0">⚠</span>
+                      <div>
+                        <strong>Inconsistencias detectadas:</strong>{" "}
+                        {result.completeness.inconsistencies.join("; ")}
+                      </div>
                     </div>
-                  ))}
+                  )}
                 </div>
-
-                {result.completeness.critical_missing.length > 0 && (() => {
-                  // Genera mensajes espec\u00edficos por variable (solo capa UX)
-                  const form = result.brighton.form;
-                  const specificMessages: string[] = result.completeness.critical_missing.map((label) => {
-                    const lc = label.toLowerCase();
-                    if (lc.includes("reflejo")) {
-                      if (form?.limb_weakness_present === "yes") {
-                        return "\u26a0\ufe0f Reflejos en miembros d\u00e9biles sin confirmar: el texto describe debilidad pero no precisa si los reflejos est\u00e1n disminuidos o ausentes en esos mismos segmentos";
-                      }
-                      return "\u26a0\ufe0f Reflejos osteotendinosos no confirmados: especifique si est\u00e1n disminuidos o ausentes en miembros con debilidad";
-                    }
-                    if (lc.includes("nadir") || lc.includes("tiempo hasta")) {
-                      return "\u26a0\ufe0f Nadir no confirmado: evite expresiones ambiguas como \u201caproximadamente\u201d o \u201calrededor de\u201d; especifique el d\u00eda exacto o el rango";
-                    }
-                    if (lc.includes("monof\u00e1sico") || lc.includes("curso cl\u00ednico")) {
-                      return "\u26a0\ufe0f Curso cl\u00ednico no confirmado como monof\u00e1sico: especifique si hubo recidivas, fluctuaciones o progresi\u00f3n secundaria";
-                    }
-                    if (lc.includes("bilateral")) {
-                      return "\u26a0\ufe0f Bilateralidad de la debilidad no confirmada: indique si el compromiso motor afecta ambos lados del cuerpo";
-                    }
-                    if (lc.includes("alternativo")) {
-                      return "\u26a0\ufe0f Diagn\u00f3stico alternativo sin aclarar: indique expl\u00edcitamente si hay o no un diagn\u00f3stico alternativo confirmado";
-                    }
-                    return `\u26a0\ufe0f ${label}: informaci\u00f3n insuficiente o ambigua para clasificar`;
-                  });
-                  return (
-                    <div className="space-y-1 mt-1">
-                      {specificMessages.map((msg, i) => (
-                        <div key={i} className="clinical-warning">
-                          <div>{msg}</div>
-                        </div>
-                      ))}
-                    </div>
-                  );
-                })()}
-
-                {result.completeness.inconsistencies.length > 0 && (
-                  <div
-                    className="mt-2 text-xs flex items-start gap-2 rounded p-2"
-                    style={{ background: "rgba(217,119,6,0.06)", border: "1px solid rgba(217,119,6,0.2)", color: "#92400e" }}
-                  >
-                    <span className="shrink-0">⚠</span>
-                    <div>
-                      <strong>Inconsistencias detectadas:</strong>{" "}
-                      {result.completeness.inconsistencies.join("; ")}
-                    </div>
-                  </div>
-                )}
-              </div>
               )}
 
               {/* Resultado Brighton completo */}

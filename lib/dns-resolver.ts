@@ -33,18 +33,12 @@ export function ensurePublicDns(): void {
     const current = dns.getServers();
     // Coloca los DNS públicos primero; añade los del sistema como respaldo,
     // evitando duplicados.
-    const merged = [
-      ...PUBLIC_DNS_SERVERS,
-      ...current.filter((s) => !PUBLIC_DNS_SERVERS.includes(s)),
-    ];
+    const merged = [...PUBLIC_DNS_SERVERS, ...current.filter((s) => !PUBLIC_DNS_SERVERS.includes(s))];
     dns.setServers(merged);
     // Prioriza el primer resultado que responda (menor latencia de resolución).
     dns.setDefaultResultOrder("ipv4first");
   } catch (err) {
     // Si algo falla, no rompemos el arranque: el fetch usará el DNS por defecto.
-    console.warn(
-      "[dns-resolver] No se pudo aplicar DNS público:",
-      err instanceof Error ? err.message : err
-    );
+    console.warn("[dns-resolver] No se pudo aplicar DNS público:", err instanceof Error ? err.message : err);
   }
 }
