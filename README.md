@@ -15,8 +15,10 @@ Sistema clínico de soporte para clasificación diagnóstica del **Síndrome de 
 
 ## Inicio rápido
 
+Usa Node.js 20.9 o superior con npm para Next.js. Para las pruebas, el análisis estático y el formato instala [Bun](https://bun.com/docs/installation) 1.5.0 (versión de `.bun-version`). El despliegue conserva `package-lock.json` y el runtime de Node.js.
+
 ```bash
-npm install
+npm ci
 cp .env.example .env.local   # agregar al menos una API key
 npm run dev                  # → http://localhost:3000
 ```
@@ -89,15 +91,31 @@ El sistema intenta los proveedores en orden con reintentos automáticos. El form
 
 ---
 
-## Tests
+## Verificación con Bun
+
+Ejecuta `bun run verify` para comprobar el proyecto sin modificar los archivos fuente. No requiere servidor ni claves. Los 45 casos de clasificación y los 5 de consistencia importan directamente `lib/brighton.ts`.
 
 ```bash
-# Suite determinística (no requiere servidor): 45 casos
-node test_brighton.mjs
-
-# Tests de extracción LLM (requiere servidor activo en :3000)
-node test_extraction.mjs
+bun test             # 50 casos del motor
+bun lint             # Análisis estático
+bun check            # Tipos de TypeScript
+bun fmt --check      # Comprobar formato
+bun fmt              # Aplicar formato
 ```
+
+La prueba de extracción y carga se lanza aparte con `bun run test:extraction`. Necesita el servidor en `localhost:3000` con un proveedor configurado y consume cuota. Incluye la prueba de bloqueo de datos contradictorios.
+
+### Cómo repetir la comparación
+
+Desde esta rama y después de `npm ci`, prepara una copia limpia de la revisión anterior en una carpeta nueva. El script mide las dos versiones en el mismo equipo, sin contactar al servidor. Ejecuta una ronda de calentamiento y calcula la mediana de otras 11 rondas con el orden alternado.
+
+```bash
+git worktree add --detach ../anterior e435228
+npm ci --prefix ../anterior --ignore-scripts
+node scripts/compare-bun.mjs ../anterior
+```
+
+La prueba anterior usaba una réplica en JavaScript. El informe incluye esa misma réplica ejecutada con Bun como control y las nuevas pruebas del motor real. Para comparar los verificadores de tipos se usa el mismo código anterior, sin caché incremental.
 
 ---
 
@@ -175,7 +193,8 @@ El proyecto está listo para producción. Pasos:
 │   ├── dns-resolver.ts         # Fuerza DNS público en el servidor
 │   ├── types.ts                # Tipos del dominio clínico
 │   └── utils.ts                # Utilidades
-├── test_brighton.mjs           # Tests del motor (sin servidor)
+├── tests/brighton.test.ts      # Pruebas del motor real (sin servidor)
+├── scripts/compare-bun.mjs     # Medición de tiempos frente a e435228
 ├── test_extraction.mjs         # Tests E2E de extracción
 ├── vercel.json                 # Config de despliegue (región + maxDuration)
 ├── AGENTS.md                   # Guía operativa para agentes LLM

@@ -15,15 +15,16 @@
 ## 2. Cómo levantar el proyecto
 
 ### Prerrequisitos
-- Node.js ≥ 18
+- Node.js ≥ 20.9
 - npm ≥ 9
+- Bun 1.5.0 para pruebas, lint, tipos y formato (ver `.bun-version`)
 - Al menos una API key de los proveedores soportados (ver sección 3)
 
 ### Pasos
 
 ```bash
 # 1. Instalar dependencias
-npm install
+npm ci
 
 # 2. Configurar variables de entorno
 cp .env.example .env.local
@@ -41,8 +42,10 @@ npm run dev
 | `npm run dev` | Servidor de desarrollo con hot reload |
 | `npm run build` | Build de producción |
 | `npm run start` | Servidor de producción (requiere build previo) |
-| `node test_brighton.mjs` | Suite completa de tests del motor (45 casos) |
-| `node test_extraction.mjs` | Tests de extracción LLM (requiere servidor activo) |
+| `bun test` | Suite del motor real (45 casos de clasificación y 5 de consistencia) |
+| `bun run verify` | Pruebas, lint, tipos y verificación de formato |
+| `bun fmt` | Aplicar formato |
+| `bun run test:extraction` | Extracción LLM y carga (requiere servidor y proveedor activo) |
 
 ---
 
@@ -159,10 +162,11 @@ type Ternary = "yes" | "no" | "unknown";
 ## 8. Cómo correr los tests
 
 ```bash
-# Motor determinístico (no requiere servidor)
-node test_brighton.mjs
+# Verificaciones locales sin servidor ni credenciales
+bun run verify
 
-# Resultado esperado: 45 pasados · 0 fallidos · 45 total
+# Solo el motor, 50 casos
+bun test
 ```
 
 Los tests cubren:
@@ -204,7 +208,7 @@ Solo si tienes una justificación clínica documentada (referencia Brighton Coll
 1. Verificar que `.env.local` existe con al menos una API key
 2. Verificar que el puerto 3000 está libre
 3. Correr `npm install` nuevamente (puede falta de dependencias)
-4. Verificar versión de Node: `node -v` (requiere ≥ 18)
+4. Verificar versión de Node: `node -v` (requiere ≥ 20.9)
 
 **¿El formulario manual funciona sin internet?**
 Sí. La clasificación del formulario es 100% client-side, llama a `classifyBrighton()` directamente en el browser sin API calls.
@@ -238,7 +242,7 @@ chatbot SGB/
 │   ├── openrouter.ts           # Cliente multi-proveedor LLM
 │   ├── types.ts                # Tipos TypeScript del dominio
 │   └── utils.ts                # Utilidades menores
-├── test_brighton.mjs           # Suite 45 tests del motor (Node, sin servidor)
+├── tests/brighton.test.ts      # Suite del motor real (Bun, sin servidor)
 ├── test_extraction.mjs         # Tests extracción LLM (requiere servidor activo)
 ├── .env.example                # Template de variables de entorno
 └── AGENTS.md                   # ← Este archivo
