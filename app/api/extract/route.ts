@@ -51,8 +51,7 @@ export async function POST(req: NextRequest) {
     if (!rl.allowed) {
       return NextResponse.json(
         {
-          error:
-            "Has alcanzado el límite de análisis por minuto. Espera unos segundos e intenta de nuevo.",
+          error: "Has alcanzado el límite de análisis por minuto. Espera unos segundos e intenta de nuevo.",
         },
         {
           status: 429,
@@ -60,7 +59,7 @@ export async function POST(req: NextRequest) {
             "Retry-After": String(rl.retryAfterSec),
             "X-RateLimit-Remaining": "0",
           },
-        }
+        },
       );
     }
 
@@ -70,7 +69,7 @@ export async function POST(req: NextRequest) {
     if (!text || typeof text !== "string" || text.trim().length < 20) {
       return NextResponse.json(
         { error: "Texto clínico insuficiente (mínimo 20 caracteres)." },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -78,10 +77,11 @@ export async function POST(req: NextRequest) {
     if (text.length > MAX_TEXT_LENGTH) {
       return NextResponse.json(
         {
-          error: `El texto excede el máximo de ${MAX_TEXT_LENGTH} caracteres. ` +
+          error:
+            `El texto excede el máximo de ${MAX_TEXT_LENGTH} caracteres. ` +
             `Resume la historia clínica a la información relevante para la clasificación Brighton.`,
         },
-        { status: 413 }
+        { status: 413 },
       );
     }
 
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
             "resultados de LCR y de neuroconducción/EMG, y diagnósticos alternativos.",
           notClinical: true,
         },
-        { status: 422 }
+        { status: 422 },
       );
     }
 
@@ -120,24 +120,58 @@ export async function POST(req: NextRequest) {
     if (rawForm.alternative_diagnosis_present === "yes") {
       // Lista no exhaustiva de diagnósticos alternativos al SGB en este dominio.
       const ALT_DX_TERMS = [
-        "mielitis", "mielopat", "transvers", "compresi", "compresiv",
-        "botulismo", "miastenia", "miastenica",
-        "polimiositis", "miopat", "dermatomiositis", "rabdomi",
-        "lyme", "borreli", "porfiria", "vasculitis",
-        "acv", "ictus", "infarto medular", "isquemia medular", "isquemic",
-        "tumor", "neoplas", "metasta", "absceso", "hernia discal",
-        "esclerosis", "cidp", "desmieliniz", "neuropatia diab",
-        "hipopotasemia", "hipocalemia", "hipocalcemia", "intoxicaci",
-        "difteria", "hipertiroid", "cauda equina",
-        "neuroborreliosis", "vih", "sifilis",
-        "lupus", "sarcoidosis", "encefalomielitis", "polio", "poliomielitis",
+        "mielitis",
+        "mielopat",
+        "transvers",
+        "compresi",
+        "compresiv",
+        "botulismo",
+        "miastenia",
+        "miastenica",
+        "polimiositis",
+        "miopat",
+        "dermatomiositis",
+        "rabdomi",
+        "lyme",
+        "borreli",
+        "porfiria",
+        "vasculitis",
+        "acv",
+        "ictus",
+        "infarto medular",
+        "isquemia medular",
+        "isquemic",
+        "tumor",
+        "neoplas",
+        "metasta",
+        "absceso",
+        "hernia discal",
+        "esclerosis",
+        "cidp",
+        "desmieliniz",
+        "neuropatia diab",
+        "hipopotasemia",
+        "hipocalemia",
+        "hipocalcemia",
+        "intoxicaci",
+        "difteria",
+        "hipertiroid",
+        "cauda equina",
+        "neuroborreliosis",
+        "vih",
+        "sifilis",
+        "lupus",
+        "sarcoidosis",
+        "encefalomielitis",
+        "polio",
+        "poliomielitis",
       ];
       const lowerText = text.toLowerCase();
       const namesAltDx = ALT_DX_TERMS.some((t) => lowerText.includes(t));
       if (!namesAltDx) {
         console.warn(
           "[Guardrail] LLM marcó alternative_diagnosis_present=yes sin nombrar un diagnóstico " +
-          "alternativo concreto en el texto. Corregido a 'unknown'."
+            "alternativo concreto en el texto. Corregido a 'unknown'.",
         );
         rawForm.alternative_diagnosis_present = "unknown";
       }
@@ -166,8 +200,7 @@ export async function POST(req: NextRequest) {
         criteria_met: [],
         criteria_missing: violations,
         exclusion_reasons: [],
-        clinical_support:
-          "Corrija las inconsistencias indicadas en el texto y vuelva a analizar.",
+        clinical_support: "Corrija las inconsistencias indicadas en el texto y vuelva a analizar.",
         timestamp: new Date().toISOString(),
         form: rawForm,
       };
@@ -202,7 +235,6 @@ export async function POST(req: NextRequest) {
       brighton,
       completeness,
     });
-
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Error desconocido";
     console.error("[API /extract]", message);

@@ -10,24 +10,24 @@ export type Ternary = "yes" | "no" | "unknown";
 // Esquema de datos del formulario Brighton
 export interface GBSBrightonForm {
   // === Criterios clínicos ===
-  limb_weakness_present: Ternary;         // C1: Debilidad en miembros
-  weakness_bilateral: Ternary;             // C2: Bilateralidad
-  weakness_flaccid: Ternary;              // C3: Flacidez
+  limb_weakness_present: Ternary; // C1: Debilidad en miembros
+  weakness_bilateral: Ternary; // C2: Bilateralidad
+  weakness_flaccid: Ternary; // C3: Flacidez
   reflexes_decreased_absent_in_weak_limbs: Ternary; // C4: Reflejos disminuidos/ausentes
-  monophasic_course: Ternary;             // C5: Curso monofásico
-  nadir_12h_to_28d: Ternary;             // C6: Nadir entre 12h y 28 días
+  monophasic_course: Ternary; // C5: Curso monofásico
+  nadir_12h_to_28d: Ternary; // C6: Nadir entre 12h y 28 días
 
   // === Diagnóstico alternativo ===
   alternative_diagnosis_present: Ternary; // D1: Diagnóstico alternativo presente
 
   // === LCR (Líquido Cefalorraquídeo) ===
-  csf_done: Ternary;                      // L1: LCR realizado
-  csf_protein_elevated: Ternary;          // L2: Proteína elevada
-  csf_wbc_lt_50: Ternary;               // L3: Leucocitos <50
+  csf_done: Ternary; // L1: LCR realizado
+  csf_protein_elevated: Ternary; // L2: Proteína elevada
+  csf_wbc_lt_50: Ternary; // L3: Leucocitos <50
 
   // === Neuroconducción / EMG ===
-  ncs_emg_done: Ternary;                 // N1: NCS/EMG realizado
-  ncs_emg_compatible_gbs: Ternary;       // N2: Compatible con SGB
+  ncs_emg_done: Ternary; // N1: NCS/EMG realizado
+  ncs_emg_compatible_gbs: Ternary; // N2: Compatible con SGB
 }
 
 // Nivel Brighton (1 = mayor certeza, 5 = NO caso)

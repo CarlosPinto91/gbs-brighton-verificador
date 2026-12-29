@@ -7,7 +7,10 @@ import Image from "next/image";
 const BrightonForm = dynamic(() => import("@/components/BrightonForm"), {
   loading: () => (
     <div className="card p-12 flex items-center justify-center">
-      <div className="spinner" style={{ borderColor: "var(--brand-primary)", borderTopColor: "transparent" }} />
+      <div
+        className="spinner"
+        style={{ borderColor: "var(--brand-primary)", borderTopColor: "transparent" }}
+      />
     </div>
   ),
 });
@@ -15,7 +18,10 @@ const BrightonForm = dynamic(() => import("@/components/BrightonForm"), {
 const ClinicalChatbot = dynamic(() => import("@/components/ClinicalChatbot"), {
   loading: () => (
     <div className="card p-12 flex items-center justify-center">
-      <div className="spinner" style={{ borderColor: "var(--brand-primary)", borderTopColor: "transparent" }} />
+      <div
+        className="spinner"
+        style={{ borderColor: "var(--brand-primary)", borderTopColor: "transparent" }}
+      />
     </div>
   ),
 });
@@ -23,11 +29,39 @@ const ClinicalChatbot = dynamic(() => import("@/components/ClinicalChatbot"), {
 type Tab = "form" | "chatbot";
 
 const LEVELS = [
-  { level: 1, label: "Confirmado",   color: "var(--level-1)", tooltip: "Nivel 1 — Caso confirmado: cumple todos los criterios clínicos, de LCR y NCS/EMG." },
-  { level: 2, label: "Probable",     color: "var(--level-2)", tooltip: "Nivel 2 — Caso probable: cumple criterios clínicos y de LCR, pero sin NCS/EMG compatible o no realizado." },
-  { level: 3, label: "Sospechoso",   color: "var(--level-3)", tooltip: "Nivel 3 — Caso sospechoso: cumple criterios clínicos, pero LCR y NCS/EMG no disponibles o incompletos." },
-  { level: 4, label: "Insuficiente", color: "var(--level-4)", tooltip: "Nivel 4 — Caso con información insuficiente para cumplir con cualquier nivel de certeza." },
-  { level: 5, label: "No es un caso", color: "var(--level-5)", tooltip: "Nivel 5 — No es un caso: con información suficiente, no cumple la definición de SGB (diagnóstico alternativo confirmado, o un criterio clínico esencial confirmado como ausente)." },
+  {
+    level: 1,
+    label: "Confirmado",
+    color: "var(--level-1)",
+    tooltip: "Nivel 1 — Caso confirmado: cumple todos los criterios clínicos, de LCR y NCS/EMG.",
+  },
+  {
+    level: 2,
+    label: "Probable",
+    color: "var(--level-2)",
+    tooltip:
+      "Nivel 2 — Caso probable: cumple criterios clínicos y de LCR, pero sin NCS/EMG compatible o no realizado.",
+  },
+  {
+    level: 3,
+    label: "Sospechoso",
+    color: "var(--level-3)",
+    tooltip:
+      "Nivel 3 — Caso sospechoso: cumple criterios clínicos, pero LCR y NCS/EMG no disponibles o incompletos.",
+  },
+  {
+    level: 4,
+    label: "Insuficiente",
+    color: "var(--level-4)",
+    tooltip: "Nivel 4 — Caso con información insuficiente para cumplir con cualquier nivel de certeza.",
+  },
+  {
+    level: 5,
+    label: "No es un caso",
+    color: "var(--level-5)",
+    tooltip:
+      "Nivel 5 — No es un caso: con información suficiente, no cumple la definición de SGB (diagnóstico alternativo confirmado, o un criterio clínico esencial confirmado como ausente).",
+  },
 ];
 
 export default function HomePage() {
@@ -48,14 +82,11 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen flex flex-col">
-
       {/* ── Header ───────────────────────────────────────────── */}
       <header className="glass sticky top-0 z-50">
         <div className="app-shell py-3 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3">
-            <div className="brand-mark w-10 h-10 rounded-xl text-sm shrink-0">
-              SGB
-            </div>
+            <div className="brand-mark w-10 h-10 rounded-xl text-sm shrink-0">SGB</div>
             <div>
               <h1 className="text-base font-bold leading-tight" style={{ color: "var(--text-primary)" }}>
                 Verificador Brighton · SGB
@@ -123,19 +154,27 @@ export default function HomePage() {
               className="rounded-xl p-6 text-sm leading-relaxed card"
               style={{ color: "var(--text-secondary)" }}
             >
-              <strong style={{ color: "var(--text-primary)", fontFamily: "var(--font-display), serif", fontSize: "1.1rem", display: "block", marginBottom: "0.5rem" }}>
+              <strong
+                style={{
+                  color: "var(--text-primary)",
+                  fontFamily: "var(--font-display), serif",
+                  fontSize: "1.1rem",
+                  display: "block",
+                  marginBottom: "0.5rem",
+                }}
+              >
                 ¿Qué es el Síndrome de Guillain-Barré?
               </strong>
               <p>
-                El Síndrome de Guillain-Barré (SGB) es una polirradiculoneuropatía inflamatoria aguda de origen
-                autoinmune, caracterizada por debilidad muscular progresiva, simétrica y bilateral, generalmente
-                de inicio en los miembros inferiores con ascenso posterior. Se acompaña de disminución o ausencia
-                de reflejos osteotendinosos en los miembros afectados. La evolución es monofásica, con un nadir
-                que ocurre entre 12 horas y 28 días desde el inicio de los síntomas. En el líquido cefalorraquídeo
-                es frecuente la disociación albuminocitológica (proteínas elevadas con celularidad normal), y los
-                estudios de neuroconducción suelen mostrar un patrón compatible. La Brighton Collaboration
-                establece cinco niveles de certeza diagnóstica (1 a 5) para su uso en farmacovigilancia,
-                vigilancia de ESAVI y estudios epidemiológicos.
+                El Síndrome de Guillain-Barré (SGB) es una polirradiculoneuropatía inflamatoria aguda de
+                origen autoinmune, caracterizada por debilidad muscular progresiva, simétrica y bilateral,
+                generalmente de inicio en los miembros inferiores con ascenso posterior. Se acompaña de
+                disminución o ausencia de reflejos osteotendinosos en los miembros afectados. La evolución es
+                monofásica, con un nadir que ocurre entre 12 horas y 28 días desde el inicio de los síntomas.
+                En el líquido cefalorraquídeo es frecuente la disociación albuminocitológica (proteínas
+                elevadas con celularidad normal), y los estudios de neuroconducción suelen mostrar un patrón
+                compatible. La Brighton Collaboration establece cinco niveles de certeza diagnóstica (1 a 5)
+                para su uso en farmacovigilancia, vigilancia de ESAVI y estudios epidemiológicos.
               </p>
             </div>
           </div>
@@ -180,7 +219,6 @@ export default function HomePage() {
       {/* ── Main content ──────────────────────────────────────── */}
       <main className="flex-1 app-shell w-full py-8 sm:py-10">
         <div className="work-grid">
-
           {/* Columna principal */}
           <div className="min-w-0">
             {activeTab === "form" ? (
@@ -219,13 +257,16 @@ export default function HomePage() {
           {/* Columna lateral */}
           <div className="work-aside space-y-4">
             {/* Advertencia clínica */}
-            <div className="card accent-card p-5 text-sm" style={{ ["--brand-primary" as string]: "var(--level-5)" }}>
+            <div
+              className="card accent-card p-5 text-sm"
+              style={{ ["--brand-primary" as string]: "var(--level-5)" }}
+            >
               <p className="section-label mb-3 flex items-center gap-1.5" style={{ color: "var(--level-5)" }}>
                 <span>⚕️</span> Advertencia clínica
               </p>
               <p className="text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-                Esta herramienta es de soporte para clasificación Brighton.
-                No reemplaza el juicio clínico ni la evaluación médica especializada.
+                Esta herramienta es de soporte para clasificación Brighton. No reemplaza el juicio clínico ni
+                la evaluación médica especializada.
               </p>
             </div>
 
@@ -253,11 +294,17 @@ export default function HomePage() {
               <div className="space-y-3 text-sm leading-relaxed" style={{ color: "var(--text-secondary)" }}>
                 <div className="flex gap-3 items-start">
                   <span className="step-index shrink-0">1</span>
-                  <span><strong>Formulario:</strong> complete directamente las variables clínicas para clasificación instantánea.</span>
+                  <span>
+                    <strong>Formulario:</strong> complete directamente las variables clínicas para
+                    clasificación instantánea.
+                  </span>
                 </div>
                 <div className="flex gap-3 items-start">
                   <span className="step-index shrink-0">2</span>
-                  <span><strong>Asistente de IA:</strong> pegue texto clínico libre; la IA extrae y verifica el nivel de certeza diagnóstica.</span>
+                  <span>
+                    <strong>Asistente de IA:</strong> pegue texto clínico libre; la IA extrae y verifica el
+                    nivel de certeza diagnóstica.
+                  </span>
                 </div>
               </div>
             </div>
@@ -305,8 +352,8 @@ export default function HomePage() {
             </a>
           </p>
           <p style={{ marginTop: "0.25rem" }}>
-            Esta herramienta es de uso exclusivamente educativo y demostrativo. No sustituye el juicio clínico,
-            el diagnóstico médico ni la toma de decisiones en salud.
+            Esta herramienta es de uso exclusivamente educativo y demostrativo. No sustituye el juicio
+            clínico, el diagnóstico médico ni la toma de decisiones en salud.
           </p>
         </div>
       </footer>

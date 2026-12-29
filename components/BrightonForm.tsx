@@ -183,13 +183,10 @@ export default function BrightonForm() {
   const [missingFields, setMissingFields] = useState<(keyof GBSBrightonForm)[]>([]);
 
   // Campos que NO aplican según el campo padre (= "no") → no se exigen.
-  const isFieldDisabled = useCallback(
-    (field: keyof GBSBrightonForm, draft: DraftForm) => {
-      const parentField = CONDITIONAL_FIELDS[field];
-      return parentField !== undefined && draft[parentField] === "no";
-    },
-    []
-  );
+  const isFieldDisabled = useCallback((field: keyof GBSBrightonForm, draft: DraftForm) => {
+    const parentField = CONDITIONAL_FIELDS[field];
+    return parentField !== undefined && draft[parentField] === "no";
+  }, []);
 
   const setField = useCallback((key: keyof GBSBrightonForm, value: Ternary) => {
     setForm((prev) => {
@@ -215,9 +212,7 @@ export default function BrightonForm() {
 
   const handleClassify = () => {
     // Validación: todo campo aplicable debe estar respondido (no null)
-    const missing = ALL_FIELDS.filter(
-      (f) => !isFieldDisabled(f, form) && form[f] === null
-    );
+    const missing = ALL_FIELDS.filter((f) => !isFieldDisabled(f, form) && form[f] === null);
     if (missing.length > 0) {
       setMissingFields(missing);
       setResult(null);
@@ -267,7 +262,10 @@ export default function BrightonForm() {
       {/* Completitud */}
       <div className="card p-4">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+          <span
+            className="text-xs font-semibold uppercase tracking-wider"
+            style={{ color: "var(--text-muted)" }}
+          >
             Completitud del formulario
           </span>
           <span className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
@@ -283,14 +281,16 @@ export default function BrightonForm() {
                 progressPct === 100
                   ? "var(--level-1)"
                   : progressPct >= 60
-                  ? "var(--level-2)"
-                  : progressPct >= 30
-                  ? "var(--level-3)"
-                  : "var(--text-muted)",
+                    ? "var(--level-2)"
+                    : progressPct >= 30
+                      ? "var(--level-3)"
+                      : "var(--text-muted)",
             }}
           />
         </div>
-        <div className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>{progressPct}% completado</div>
+        <div className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+          {progressPct}% completado
+        </div>
       </div>
 
       {/* Grupos de campos */}
@@ -298,7 +298,9 @@ export default function BrightonForm() {
         <div key={group.label} className="card p-5">
           <div className="flex items-center gap-2 mb-4">
             <span className="text-lg">{group.icon}</span>
-            <h3 className="font-semibold" style={{ color: "var(--text-primary)" }}>{group.label}</h3>
+            <h3 className="font-semibold" style={{ color: "var(--text-primary)" }}>
+              {group.label}
+            </h3>
           </div>
 
           {group.warning && (
@@ -322,9 +324,7 @@ export default function BrightonForm() {
                       style={{ color: isDisabled ? "var(--text-muted)" : "var(--text-secondary)" }}
                     >
                       <span>{VARIABLE_LABELS[field]}</span>
-                      {FIELD_TOOLTIPS[field] && (
-                        <FieldTooltip text={FIELD_TOOLTIPS[field]!} />
-                      )}
+                      {FIELD_TOOLTIPS[field] && <FieldTooltip text={FIELD_TOOLTIPS[field]!} />}
                     </label>
                     {isDisabled ? (
                       <span

@@ -14,30 +14,28 @@
 
 import { z } from "zod";
 import { ensurePublicDns } from "./dns-resolver";
-import {
-  GBSBrightonForm,
-  ExtractedVariable,
-  LLMExtractionResult,
-  Ternary,
-  VARIABLE_LABELS,
-} from "./types";
+import { GBSBrightonForm, ExtractedVariable, LLMExtractionResult, Ternary, VARIABLE_LABELS } from "./types";
 
 // Asegura DNS público en el servidor (corrige hosts que el DNS local rechaza,
 // p. ej. NVIDIA y Mistral). Idempotente y solo afecta al proceso Node.
 ensurePublicDns();
 
 // ── Zod schemas ───────────────────────────────────────────────────────────────
-const ExtractedVariableSchema = z.object({
-  variable: z.string(),
-  value: z.enum(["yes", "no", "unknown"]),
-  evidence: z.string().default("No especificado"),
-  confidence: z.number().min(0).max(1).default(0.5),
-  contradiction_note: z.string().optional(),
-}).passthrough();
+const ExtractedVariableSchema = z
+  .object({
+    variable: z.string(),
+    value: z.enum(["yes", "no", "unknown"]),
+    evidence: z.string().default("No especificado"),
+    confidence: z.number().min(0).max(1).default(0.5),
+    contradiction_note: z.string().optional(),
+  })
+  .passthrough();
 
-const LLMResponseSchema = z.object({
-  variables: z.array(ExtractedVariableSchema),
-}).passthrough();
+const LLMResponseSchema = z
+  .object({
+    variables: z.array(ExtractedVariableSchema),
+  })
+  .passthrough();
 
 // ── System prompt (compacto para minimizar tokens de output) ──────────────────
 const VARIABLE_KEYS = Object.keys(VARIABLE_LABELS).join(", ");
@@ -201,9 +199,8 @@ function normalizeExtraction(extracted: ExtractedVariable[]): GBSBrightonForm {
   const result: Partial<GBSBrightonForm> = {};
   for (const key of validKeys) {
     const found = extracted.find((v) => v.variable === key);
-    result[key] = (found && ["yes", "no", "unknown"].includes(found.value))
-      ? (found.value as Ternary)
-      : "unknown";
+    result[key] =
+      found && ["yes", "no", "unknown"].includes(found.value) ? (found.value as Ternary) : "unknown";
   }
   return result as GBSBrightonForm;
 }
@@ -220,8 +217,7 @@ const MAX_OUTPUT_TOKENS = 2048;
 function fetchWithTimeout(url: string, options: RequestInit): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  return fetch(url, { ...options, signal: controller.signal })
-    .finally(() => clearTimeout(timer));
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
 }
 
 // ── Modelos OpenRouter verificados (API real, abril 2026) ─────────────────────
@@ -235,44 +231,34 @@ const HIGH_CAPABILITY_MODELS = [
 
 // Modelos pequeños: SOLO último recurso (no compiten por velocidad para no
 // degradar la calidad de extracción salvo que todo lo demás falle).
-const SMALL_FALLBACK_MODELS = [
-  "openai/gpt-oss-20b:free",
-  "meta-llama/llama-3.2-3b-instruct:free",
-];
+const SMALL_FALLBACK_MODELS = ["openai/gpt-oss-20b:free", "meta-llama/llama-3.2-3b-instruct:free"];
 
 // ── Providers ─────────────────────────────────────────────────────────────────
 
-async function callOpenRouter(
-  apiKey: string,
-  model: string,
-  text: string
-): Promise<string | null> {
+async function callOpenRouter(apiKey: string, model: string, text: string): Promise<string | null> {
   try {
-    const response = await fetchWithTimeout(
-      "https://openrouter.ai/api/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "https://gbs-brighton-verificador.local",
-          "X-Title": "GBS Brighton Verificador",
-        },
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            { role: "user", content: `Extrae las variables Brighton:\n\n---\n${text}\n---` },
-          ],
-          temperature: 0.1,
-          max_tokens: MAX_OUTPUT_TOKENS,
-          response_format: { type: "json_object" },
-          // Enrutamiento por throughput: sirve el modelo desde el host más
-          // rápido disponible (reduce latencia sin cambiar el modelo/calidad).
-          provider: { sort: "throughput" },
-        }),
-      }
-    );
+    const response = await fetchWithTimeout("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://gbs-brighton-verificador.local",
+        "X-Title": "GBS Brighton Verificador",
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: `Extrae las variables Brighton:\n\n---\n${text}\n---` },
+        ],
+        temperature: 0.1,
+        max_tokens: MAX_OUTPUT_TOKENS,
+        response_format: { type: "json_object" },
+        // Enrutamiento por throughput: sirve el modelo desde el host más
+        // rápido disponible (reduce latencia sin cambiar el modelo/calidad).
+        provider: { sort: "throughput" },
+      }),
+    });
     if ([400, 404, 429, 503].includes(response.status)) {
       console.warn(`[OR] ${model} → ${response.status}`);
       return null;
@@ -309,12 +295,19 @@ async function callGroq(text: string): Promise<string | null> {
         response_format: { type: "json_object" },
       }),
     });
-    if (!response.ok) { console.warn(`[Groq] ${response.status}`); return null; }
+    if (!response.ok) {
+      console.warn(`[Groq] ${response.status}`);
+      return null;
+    }
     const data = await response.json();
     return data.choices?.[0]?.message?.content ?? null;
   } catch (err: unknown) {
-    if (err instanceof Error && err.name === "AbortError") { console.warn("[Groq] timeout"); return null; }
-    console.warn("[Groq] error:", err); return null;
+    if (err instanceof Error && err.name === "AbortError") {
+      console.warn("[Groq] timeout");
+      return null;
+    }
+    console.warn("[Groq] error:", err);
+    return null;
   }
 }
 
@@ -338,12 +331,19 @@ async function callMistral(text: string): Promise<string | null> {
         response_format: { type: "json_object" },
       }),
     });
-    if (!response.ok) { console.warn(`[Mistral] ${response.status}`); return null; }
+    if (!response.ok) {
+      console.warn(`[Mistral] ${response.status}`);
+      return null;
+    }
     const data = await response.json();
     return data.choices?.[0]?.message?.content ?? null;
   } catch (err: unknown) {
-    if (err instanceof Error && err.name === "AbortError") { console.warn("[Mistral] timeout"); return null; }
-    console.warn("[Mistral] error:", err); return null;
+    if (err instanceof Error && err.name === "AbortError") {
+      console.warn("[Mistral] timeout");
+      return null;
+    }
+    console.warn("[Mistral] error:", err);
+    return null;
   }
 }
 
@@ -367,12 +367,19 @@ async function callNvidia(text: string): Promise<string | null> {
         response_format: { type: "json_object" },
       }),
     });
-    if (!response.ok) { console.warn(`[NVIDIA] ${response.status}`); return null; }
+    if (!response.ok) {
+      console.warn(`[NVIDIA] ${response.status}`);
+      return null;
+    }
     const data = await response.json();
     return data.choices?.[0]?.message?.content ?? null;
   } catch (err: unknown) {
-    if (err instanceof Error && err.name === "AbortError") { console.warn("[NVIDIA] timeout"); return null; }
-    console.warn("[NVIDIA] error:", err); return null;
+    if (err instanceof Error && err.name === "AbortError") {
+      console.warn("[NVIDIA] timeout");
+      return null;
+    }
+    console.warn("[NVIDIA] error:", err);
+    return null;
   }
 }
 
@@ -382,70 +389,81 @@ async function callNvidia(text: string): Promise<string | null> {
 async function raceProviders(
   orApiKey: string | undefined,
   preferredModel: string,
-  text: string
+  text: string,
 ): Promise<{ content: string; modelUsed: string } | null> {
   type Result = { content: string; modelUsed: string };
   const attempts: Promise<Result | null>[] = [];
 
   // Slot 0: Groq — LPU chips, el más rápido (1-3s típico)
   attempts.push(
-    callGroq(text).then(content =>
-      content ? { content, modelUsed: `groq/${process.env.GROQ_MODEL || "llama-3.3-70b-versatile"} (direct)` } : null
-    )
+    callGroq(text).then((content) =>
+      content
+        ? { content, modelUsed: `groq/${process.env.GROQ_MODEL || "llama-3.3-70b-versatile"} (direct)` }
+        : null,
+    ),
   );
 
   // Slot 1: OpenRouter — modelos de alta capacidad EN PARALELO (gana el más
   // rápido que responda). Los modelos pequeños quedan como respaldo retrasado
   // para no degradar la calidad salvo que todo lo demás falle.
   if (orApiKey) {
-    const highCap = [
-      preferredModel,
-      ...HIGH_CAPABILITY_MODELS.filter(m => m !== preferredModel),
-    ];
+    const highCap = [preferredModel, ...HIGH_CAPABILITY_MODELS.filter((m) => m !== preferredModel)];
 
     // Cada modelo de alta capacidad compite por separado.
     for (const model of highCap) {
       attempts.push(
-        callOpenRouter(orApiKey, model, text).then(content =>
-          content ? { content, modelUsed: model } : null
-        )
+        callOpenRouter(orApiKey, model, text).then((content) =>
+          content ? { content, modelUsed: model } : null,
+        ),
       );
     }
 
     // Respaldo: modelos pequeños, iterados en serie y arrancados con un pequeño
     // retraso para que no "ganen" la carrera frente a los de alta capacidad.
-    const smallModels = SMALL_FALLBACK_MODELS.filter(m => m !== preferredModel);
+    const smallModels = SMALL_FALLBACK_MODELS.filter((m) => m !== preferredModel);
     if (smallModels.length > 0) {
       attempts.push(
         (async (): Promise<Result | null> => {
-          await new Promise(r => setTimeout(r, 2500));
+          await new Promise((r) => setTimeout(r, 2500));
           for (const model of smallModels) {
             const content = await callOpenRouter(orApiKey, model, text);
             if (content) return { content, modelUsed: model };
           }
           return null;
-        })()
+        })(),
       );
     }
   }
 
   // Slot 2: Mistral directo
   attempts.push(
-    callMistral(text).then(content =>
-      content ? { content, modelUsed: `mistral/${process.env.MISTRAL_MODEL || "mistral-small-latest"} (direct)` } : null
-    )
+    callMistral(text).then((content) =>
+      content
+        ? { content, modelUsed: `mistral/${process.env.MISTRAL_MODEL || "mistral-small-latest"} (direct)` }
+        : null,
+    ),
   );
 
   // Slot 3: NVIDIA directo
   attempts.push(
-    callNvidia(text).then(content =>
-      content ? { content, modelUsed: `nvidia/${process.env.NVIDIA_MODEL || "meta/llama-3.3-70b-instruct"} (direct)` } : null
-    )
+    callNvidia(text).then((content) =>
+      content
+        ? {
+            content,
+            modelUsed: `nvidia/${process.env.NVIDIA_MODEL || "meta/llama-3.3-70b-instruct"} (direct)`,
+          }
+        : null,
+    ),
   );
 
   try {
     const winner = await Promise.any(
-      attempts.map(p => p.then(r => { if (!r) throw new Error("null"); return r; }))
+      attempts.map((p) =>
+        p.then((r) => {
+          if (!r) throw new Error("null");
+          return r;
+        }),
+      ),
     );
     console.log(`[Extractor] ✓ Ganador: ${winner.modelUsed}`);
     return winner;
@@ -461,13 +479,15 @@ async function raceProviders(
  * Usa carrera paralela entre proveedores para máxima velocidad.
  */
 export async function extractFromClinicalText(
-  text: string
+  text: string,
 ): Promise<{ extraction: LLMExtractionResult; form: GBSBrightonForm }> {
   const orApiKey = process.env.OPENROUTER_API_KEY;
   const preferredModel = process.env.OPENROUTER_MODEL || "meta-llama/llama-3.3-70b-instruct:free";
 
   if (!orApiKey && !process.env.MISTRAL_API_KEY && !process.env.NVIDIA_API_KEY) {
-    throw new Error("Ninguna API key configurada. Agrega OPENROUTER_API_KEY, MISTRAL_API_KEY o NVIDIA_API_KEY en .env.local");
+    throw new Error(
+      "Ninguna API key configurada. Agrega OPENROUTER_API_KEY, MISTRAL_API_KEY o NVIDIA_API_KEY en .env.local",
+    );
   }
   if (!text.trim()) throw new Error("El texto clínico está vacío.");
 
@@ -475,7 +495,9 @@ export async function extractFromClinicalText(
   const winner = await raceProviders(orApiKey, preferredModel, text);
 
   if (!winner) {
-    throw new Error("Todos los proveedores no están disponibles (OpenRouter, Mistral, NVIDIA). Intenta de nuevo en unos segundos.");
+    throw new Error(
+      "Todos los proveedores no están disponibles (OpenRouter, Mistral, NVIDIA). Intenta de nuevo en unos segundos.",
+    );
   }
 
   const rawContent = winner.content;
@@ -492,7 +514,7 @@ export async function extractFromClinicalText(
   const jsonObjMatch = cleanedContent.match(/\{[\s\S]*/);
   if (jsonObjMatch) cleanedContent = jsonObjMatch[0];
 
-  let variables: ExtractedVariable[] | null = null;
+  let variables: ExtractedVariable[];
 
   // Intento 1: parse completo
   try {
@@ -501,7 +523,7 @@ export async function extractFromClinicalText(
   } catch {
     // Intento 2: recuperación parcial via regex (JSON truncado)
     const varMatches = cleanedContent.matchAll(
-      /\{\s*"variable"\s*:\s*"([^"]+)"\s*,\s*"value"\s*:\s*"(yes|no|unknown)"(?:\s*,\s*"evidence"\s*:\s*"([^"]*?)")?(?:\s*,\s*"confidence"\s*:\s*([0-9.]+))?[^}]*?\}/g
+      /\{\s*"variable"\s*:\s*"([^"]+)"\s*,\s*"value"\s*:\s*"(yes|no|unknown)"(?:\s*,\s*"evidence"\s*:\s*"([^"]*?)")?(?:\s*,\s*"confidence"\s*:\s*([0-9.]+))?[^}]*?\}/g,
     );
     const recovered: ExtractedVariable[] = [];
     for (const m of varMatches) {
@@ -516,9 +538,7 @@ export async function extractFromClinicalText(
       console.warn(`[Extractor] JSON truncado — recuperadas ${recovered.length}/${N_VARS} variables.`);
       variables = recovered;
     } else {
-      throw new Error(
-        `Respuesta no parseable. Raw: ${rawContent.substring(0, 300)}`
-      );
+      throw new Error(`Respuesta no parseable. Raw: ${rawContent.substring(0, 300)}`);
     }
   }
 
@@ -548,13 +568,9 @@ export function generateCompletenessReport(form: GBSBrightonForm) {
     "alternative_diagnosis_present",
   ];
 
-  const missing_variables = allKeys
-    .filter((k) => form[k] === "unknown")
-    .map((k) => VARIABLE_LABELS[k]);
+  const missing_variables = allKeys.filter((k) => form[k] === "unknown").map((k) => VARIABLE_LABELS[k]);
 
-  const critical_missing = criticalKeys
-    .filter((k) => form[k] === "unknown")
-    .map((k) => VARIABLE_LABELS[k]);
+  const critical_missing = criticalKeys.filter((k) => form[k] === "unknown").map((k) => VARIABLE_LABELS[k]);
 
   const inconsistencies: string[] = [];
   if (form.csf_done === "no" && (form.csf_protein_elevated === "yes" || form.csf_wbc_lt_50 === "yes")) {

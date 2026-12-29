@@ -1,0 +1,7 @@
+[fmt]
+printWidth = 110
+endOfLine = "auto"
+ignorePatterns = ["next-env.d.ts", "*.md"]
+
+[lint]
+ignorePatterns = ["next-env.d.ts"]
