@@ -5,41 +5,38 @@
  * REGLA CRÍTICA: Solo extrae variables. NO clasifica ni diagnostica.
  * La clasificación Brighton ocurre en lib/brighton.ts (código determinístico).
  *
- * Arquitectura de velocidad:
- * - fetchWithTimeout: aborta requests lentos en 12s
- * - raceProviders: lanza Groq + OpenRouter (multi-modelo) + Mistral + NVIDIA en
- *   paralelo y toma el primero que responda
- * - max_tokens acotado + response_format JSON + enrutamiento por throughput en OR
+ * Groq es el proveedor principal. Si falla, se intenta un respaldo a la vez.
+ * Solo se clasifica tras validar las 12 variables en una única respuesta.
  */
 
 import { z } from "zod";
 import { ensurePublicDns } from "./dns-resolver";
-import { GBSBrightonForm, ExtractedVariable, LLMExtractionResult, Ternary, VARIABLE_LABELS } from "./types";
+import { GBSBrightonForm, ExtractedVariable, LLMExtractionResult, VARIABLE_LABELS } from "./types";
 
 // Asegura DNS público en el servidor (corrige hosts que el DNS local rechaza,
 // p. ej. NVIDIA y Mistral). Idempotente y solo afecta al proceso Node.
 ensurePublicDns();
 
 // ── Zod schemas ───────────────────────────────────────────────────────────────
-const ExtractedVariableSchema = z
-  .object({
-    variable: z.string(),
-    value: z.enum(["yes", "no", "unknown"]),
-    evidence: z.string().default("No especificado"),
-    confidence: z.number().min(0).max(1).default(0.5),
-    contradiction_note: z.string().optional(),
-  })
-  .passthrough();
+const keys = Object.keys(VARIABLE_LABELS) as [keyof GBSBrightonForm, ...(keyof GBSBrightonForm)[]];
+const ExtractedVariableSchema = z.object({
+  variable: z.enum(keys),
+  value: z.enum(["yes", "no", "unknown"]),
+  evidence: z.string().default("No especificado"),
+  confidence: z.number().min(0).max(1).default(0.5),
+  contradiction_note: z.string().optional(),
+});
 
-const LLMResponseSchema = z
-  .object({
-    variables: z.array(ExtractedVariableSchema),
-  })
-  .passthrough();
+const LLMResponseSchema = z.object({
+  variables: z
+    .array(ExtractedVariableSchema)
+    .length(keys.length)
+    .refine((items) => new Set(items.map((item) => item.variable)).size === keys.length),
+});
 
 // ── System prompt (compacto para minimizar tokens de output) ──────────────────
-const VARIABLE_KEYS = Object.keys(VARIABLE_LABELS).join(", ");
-const N_VARS = Object.keys(VARIABLE_LABELS).length;
+const VARIABLE_KEYS = keys.join(", ");
+const N_VARS = keys.length;
 
 const SYSTEM_PROMPT = `Eres un extractor clínico especializado en Síndrome de Guillain-Barré (SGB).
 Extrae exactamente ${N_VARS} variables Brighton del texto clínico. Responde SOLO con JSON válido, sin texto adicional.
@@ -195,363 +192,156 @@ Incluye las ${N_VARS} variables. Sin omitir ninguna. Sin texto antes ni después
 
 // ── Normalización ─────────────────────────────────────────────────────────────
 function normalizeExtraction(extracted: ExtractedVariable[]): GBSBrightonForm {
-  const validKeys = Object.keys(VARIABLE_LABELS) as (keyof GBSBrightonForm)[];
-  const result: Partial<GBSBrightonForm> = {};
-  for (const key of validKeys) {
-    const found = extracted.find((v) => v.variable === key);
-    result[key] =
-      found && ["yes", "no", "unknown"].includes(found.value) ? (found.value as Ternary) : "unknown";
-  }
-  return result as GBSBrightonForm;
+  // El esquema garantiza una entrada por cada clave reconocida.
+  const form: Partial<GBSBrightonForm> = {};
+  for (const { variable, value } of extracted) form[variable] = value;
+  return form as GBSBrightonForm;
 }
 
-// ── Timeout helper ────────────────────────────────────────────────────────────
-// Aborta si el proveedor no responde en TIMEOUT_MS — evita esperar 80s
-const TIMEOUT_MS = 12_000;
+// Deja tres segundos de margen antes del límite de Vercel. Cada intento reserva
+// tiempo para los demás y reutiliza el tiempo que ahorren los fallos rápidos.
+const TOTAL_MS = 42_000;
+const MAX_ATTEMPT_MS = 14_000;
+const NVIDIA_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
+const OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free";
 
-// Techo de tokens de salida. El JSON de 12 variables con evidencia corta (<80
-// chars) cabe holgadamente en ~1k tokens; 2048 deja margen sin permitir
-// generación desbocada que alargue la respuesta.
-const MAX_OUTPUT_TOKENS = 2048;
-
-function fetchWithTimeout(url: string, options: RequestInit): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+function configuredProviders() {
+  return [
+    {
+      name: "Groq",
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      key: process.env.GROQ_API_KEY?.trim(),
+      model: process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b",
+    },
+    {
+      name: "NVIDIA",
+      url: "https://integrate.api.nvidia.com/v1/chat/completions",
+      key: process.env.NVIDIA_API_KEY?.trim(),
+      model: process.env.NVIDIA_MODEL?.trim() || NVIDIA_MODEL,
+    },
+    {
+      name: "OpenRouter",
+      url: "https://openrouter.ai/api/v1/chat/completions",
+      key: process.env.OPENROUTER_API_KEY?.trim(),
+      model: process.env.OPENROUTER_MODEL?.trim() || OPENROUTER_MODEL,
+    },
+    {
+      name: "Mistral",
+      url: "https://api.mistral.ai/v1/chat/completions",
+      key: process.env.MISTRAL_API_KEY?.trim(),
+      model: process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest",
+    },
+  ].filter((provider) => provider.key);
 }
 
-// ── Modelos OpenRouter verificados (API real, abril 2026) ─────────────────────
-// Alta capacidad: extracción de calidad equivalente. Se corren EN PARALELO.
-const HIGH_CAPABILITY_MODELS = [
-  "meta-llama/llama-3.3-70b-instruct:free",
-  "nousresearch/hermes-3-llama-3.1-405b:free",
-  "nvidia/nemotron-3-super-120b-a12b:free",
-  "openai/gpt-oss-120b:free",
-];
+type Provider = ReturnType<typeof configuredProviders>[number];
 
-// Modelos pequeños: SOLO último recurso (no compiten por velocidad para no
-// degradar la calidad de extracción salvo que todo lo demás falle).
-const SMALL_FALLBACK_MODELS = ["openai/gpt-oss-20b:free", "meta-llama/llama-3.2-3b-instruct:free"];
-
-// ── Providers ─────────────────────────────────────────────────────────────────
-
-async function callOpenRouter(apiKey: string, model: string, text: string): Promise<string | null> {
-  try {
-    const response = await fetchWithTimeout("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://gbs-brighton-verificador.local",
-        "X-Title": "GBS Brighton Verificador",
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `Extrae las variables Brighton:\n\n---\n${text}\n---` },
-        ],
-        temperature: 0.1,
-        max_tokens: MAX_OUTPUT_TOKENS,
-        response_format: { type: "json_object" },
-        // Enrutamiento por throughput: sirve el modelo desde el host más
-        // rápido disponible (reduce latencia sin cambiar el modelo/calidad).
-        provider: { sort: "throughput" },
-      }),
-    });
-    if ([400, 404, 429, 503].includes(response.status)) {
-      console.warn(`[OR] ${model} → ${response.status}`);
-      return null;
-    }
-    if (!response.ok) throw new Error(`OR ${response.status}: ${await response.text()}`);
-    const data = await response.json();
-    return data.choices?.[0]?.message?.content ?? null;
-  } catch (err: unknown) {
-    if (err instanceof Error && err.name === "AbortError") {
-      console.warn(`[OR] ${model} → timeout`);
-      return null;
-    }
-    throw err;
-  }
-}
-
-async function callGroq(text: string): Promise<string | null> {
-  const apiKey = process.env.GROQ_API_KEY;
-  const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
-  if (!apiKey) return null;
-  console.log(`[Groq] → ${model}`);
-  try {
-    const response = await fetchWithTimeout("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `Extrae las variables Brighton:\n\n---\n${text}\n---` },
-        ],
-        temperature: 0.1,
-        max_tokens: MAX_OUTPUT_TOKENS,
-        response_format: { type: "json_object" },
-      }),
-    });
-    if (!response.ok) {
-      console.warn(`[Groq] ${response.status}`);
-      return null;
-    }
-    const data = await response.json();
-    return data.choices?.[0]?.message?.content ?? null;
-  } catch (err: unknown) {
-    if (err instanceof Error && err.name === "AbortError") {
-      console.warn("[Groq] timeout");
-      return null;
-    }
-    console.warn("[Groq] error:", err);
-    return null;
-  }
-}
-
-async function callMistral(text: string): Promise<string | null> {
-  const apiKey = process.env.MISTRAL_API_KEY;
-  const model = process.env.MISTRAL_MODEL || "mistral-small-latest";
-  if (!apiKey) return null;
-  console.log(`[Mistral] → ${model}`);
-  try {
-    const response = await fetchWithTimeout("https://api.mistral.ai/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `Extrae las variables Brighton:\n\n---\n${text}\n---` },
-        ],
-        temperature: 0.1,
-        max_tokens: MAX_OUTPUT_TOKENS,
-        response_format: { type: "json_object" },
-      }),
-    });
-    if (!response.ok) {
-      console.warn(`[Mistral] ${response.status}`);
-      return null;
-    }
-    const data = await response.json();
-    return data.choices?.[0]?.message?.content ?? null;
-  } catch (err: unknown) {
-    if (err instanceof Error && err.name === "AbortError") {
-      console.warn("[Mistral] timeout");
-      return null;
-    }
-    console.warn("[Mistral] error:", err);
-    return null;
-  }
-}
-
-async function callNvidia(text: string): Promise<string | null> {
-  const apiKey = process.env.NVIDIA_API_KEY;
-  const model = process.env.NVIDIA_MODEL || "meta/llama-3.3-70b-instruct";
-  if (!apiKey) return null;
-  console.log(`[NVIDIA] → ${model}`);
-  try {
-    const response = await fetchWithTimeout("https://integrate.api.nvidia.com/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: `Extrae las variables Brighton:\n\n---\n${text}\n---` },
-        ],
-        temperature: 0.1,
-        max_tokens: MAX_OUTPUT_TOKENS,
-        response_format: { type: "json_object" },
-      }),
-    });
-    if (!response.ok) {
-      console.warn(`[NVIDIA] ${response.status}`);
-      return null;
-    }
-    const data = await response.json();
-    return data.choices?.[0]?.message?.content ?? null;
-  } catch (err: unknown) {
-    if (err instanceof Error && err.name === "AbortError") {
-      console.warn("[NVIDIA] timeout");
-      return null;
-    }
-    console.warn("[NVIDIA] error:", err);
-    return null;
-  }
-}
-
-// ── Carrera paralela ──────────────────────────────────────────────────────────
-// Lanza Groq + OpenRouter + Mistral + NVIDIA simultáneamente. Gana el primero
-// en responder. OpenRouter compite con varios modelos de alta capacidad a la vez.
-async function raceProviders(
-  orApiKey: string | undefined,
-  preferredModel: string,
-  text: string,
-): Promise<{ content: string; modelUsed: string } | null> {
-  type Result = { content: string; modelUsed: string };
-  const attempts: Promise<Result | null>[] = [];
-
-  // Slot 0: Groq — LPU chips, el más rápido (1-3s típico)
-  attempts.push(
-    callGroq(text).then((content) =>
-      content
-        ? { content, modelUsed: `groq/${process.env.GROQ_MODEL || "llama-3.3-70b-versatile"} (direct)` }
-        : null,
-    ),
-  );
-
-  // Slot 1: OpenRouter — modelos de alta capacidad EN PARALELO (gana el más
-  // rápido que responda). Los modelos pequeños quedan como respaldo retrasado
-  // para no degradar la calidad salvo que todo lo demás falle.
-  if (orApiKey) {
-    const highCap = [preferredModel, ...HIGH_CAPABILITY_MODELS.filter((m) => m !== preferredModel)];
-
-    // Cada modelo de alta capacidad compite por separado.
-    for (const model of highCap) {
-      attempts.push(
-        callOpenRouter(orApiKey, model, text).then((content) =>
-          content ? { content, modelUsed: model } : null,
-        ),
-      );
-    }
-
-    // Respaldo: modelos pequeños, iterados en serie y arrancados con un pequeño
-    // retraso para que no "ganen" la carrera frente a los de alta capacidad.
-    const smallModels = SMALL_FALLBACK_MODELS.filter((m) => m !== preferredModel);
-    if (smallModels.length > 0) {
-      attempts.push(
-        (async (): Promise<Result | null> => {
-          await new Promise((r) => setTimeout(r, 2500));
-          for (const model of smallModels) {
-            const content = await callOpenRouter(orApiKey, model, text);
-            if (content) return { content, modelUsed: model };
-          }
-          return null;
-        })(),
-      );
-    }
-  }
-
-  // Slot 2: Mistral directo
-  attempts.push(
-    callMistral(text).then((content) =>
-      content
-        ? { content, modelUsed: `mistral/${process.env.MISTRAL_MODEL || "mistral-small-latest"} (direct)` }
-        : null,
-    ),
-  );
-
-  // Slot 3: NVIDIA directo
-  attempts.push(
-    callNvidia(text).then((content) =>
-      content
-        ? {
-            content,
-            modelUsed: `nvidia/${process.env.NVIDIA_MODEL || "meta/llama-3.3-70b-instruct"} (direct)`,
-          }
-        : null,
-    ),
-  );
-
-  try {
-    const winner = await Promise.any(
-      attempts.map((p) =>
-        p.then((r) => {
-          if (!r) throw new Error("null");
-          return r;
-        }),
-      ),
+export class ExtractionUnavailableError extends Error {
+  constructor() {
+    super(
+      "No se pudo completar el análisis con IA. Puedes usar el formulario manual o volver a intentarlo más tarde.",
     );
-    console.log(`[Extractor] ✓ Ganador: ${winner.modelUsed}`);
-    return winner;
-  } catch {
-    return null;
   }
 }
 
-// ── Función principal exportada ───────────────────────────────────────────────
+async function requestVariables(
+  { name, url, key, model }: Provider,
+  text: string,
+  signal: AbortSignal,
+): Promise<ExtractedVariable[]> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${key}`,
+    "Content-Type": "application/json",
+  };
+  if (name === "OpenRouter") {
+    headers["HTTP-Referer"] = "https://gbs-brighton-verificador.vercel.app";
+    headers["X-Title"] = "GBS Brighton Verificador";
+  }
+  const res = await fetch(url, {
+    method: "POST",
+    redirect: "error",
+    headers,
+    signal,
+    body: JSON.stringify({
+      model,
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: `Extrae las variables Brighton:\n\n---\n${text}\n---` },
+      ],
+      temperature: 0.1,
+      max_tokens: 2048,
+      response_format: { type: "json_object" },
+      // Parámetros específicos de los modelos ensayados, no de sustitutos personalizados.
+      ...(name === "NVIDIA" &&
+        model === NVIDIA_MODEL && { chat_template_kwargs: { enable_thinking: false } }),
+      ...(name === "OpenRouter" &&
+        model === OPENROUTER_MODEL && { reasoning: { effort: "none" }, provider: { sort: "throughput" } }),
+    }),
+  });
 
-/**
- * Extrae variables Brighton de texto clínico libre.
- * Usa carrera paralela entre proveedores para máxima velocidad.
- */
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw new ProviderHttpError(res.status);
+  }
+  const data = await res.json();
+  const choice = data?.choices?.[0];
+  const content = choice?.message?.content;
+  if (typeof content !== "string" || (choice.finish_reason && choice.finish_reason !== "stop")) {
+    throw new Error("Respuesta incompleta");
+  }
+  // Solo se admite un objeto completo. Recuperar fragmentos podría ocultar
+  // contradicciones o convertir una salida truncada en una clasificación.
+  const json = content.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1");
+  return LLMResponseSchema.parse(JSON.parse(json)).variables;
+}
+
+class ProviderHttpError extends Error {
+  constructor(readonly status: number) {
+    super();
+  }
+}
+
 export async function extractFromClinicalText(
   text: string,
+  clientSignal?: AbortSignal,
 ): Promise<{ extraction: LLMExtractionResult; form: GBSBrightonForm }> {
-  const orApiKey = process.env.OPENROUTER_API_KEY;
-  const preferredModel = process.env.OPENROUTER_MODEL || "meta-llama/llama-3.3-70b-instruct:free";
-
-  if (!orApiKey && !process.env.MISTRAL_API_KEY && !process.env.NVIDIA_API_KEY) {
-    throw new Error(
-      "Ninguna API key configurada. Agrega OPENROUTER_API_KEY, MISTRAL_API_KEY o NVIDIA_API_KEY en .env.local",
-    );
-  }
   if (!text.trim()) throw new Error("El texto clínico está vacío.");
+  const providers = configuredProviders();
+  const deadline = Date.now() + TOTAL_MS;
 
-  console.log("[Extractor] Lanzando carrera de proveedores en paralelo...");
-  const winner = await raceProviders(orApiKey, preferredModel, text);
-
-  if (!winner) {
-    throw new Error(
-      "Todos los proveedores no están disponibles (OpenRouter, Mistral, NVIDIA). Intenta de nuevo en unos segundos.",
-    );
-  }
-
-  const rawContent = winner.content;
-  const modelUsed = winner.modelUsed;
-
-  // ── Parsear respuesta ─────────────────────────────────────────────────────
-  let cleanedContent = rawContent.trim();
-
-  // Quitar bloques ```json ... ```
-  const codeBlockMatch = cleanedContent.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-  if (codeBlockMatch) cleanedContent = codeBlockMatch[1].trim();
-
-  // Extraer primer objeto JSON (quita texto antes/después)
-  const jsonObjMatch = cleanedContent.match(/\{[\s\S]*/);
-  if (jsonObjMatch) cleanedContent = jsonObjMatch[0];
-
-  let variables: ExtractedVariable[];
-
-  // Intento 1: parse completo
-  try {
-    const parsed = LLMResponseSchema.parse(JSON.parse(cleanedContent));
-    variables = parsed.variables as ExtractedVariable[];
-  } catch {
-    // Intento 2: recuperación parcial via regex (JSON truncado)
-    const varMatches = cleanedContent.matchAll(
-      /\{\s*"variable"\s*:\s*"([^"]+)"\s*,\s*"value"\s*:\s*"(yes|no|unknown)"(?:\s*,\s*"evidence"\s*:\s*"([^"]*?)")?(?:\s*,\s*"confidence"\s*:\s*([0-9.]+))?[^}]*?\}/g,
-    );
-    const recovered: ExtractedVariable[] = [];
-    for (const m of varMatches) {
-      recovered.push({
-        variable: m[1] as keyof GBSBrightonForm,
-        value: m[2] as "yes" | "no" | "unknown",
-        evidence: m[3] || "Extraído de respuesta parcial",
-        confidence: m[4] ? parseFloat(m[4]) : 0.5,
-      });
-    }
-    if (recovered.length > 0) {
-      console.warn(`[Extractor] JSON truncado — recuperadas ${recovered.length}/${N_VARS} variables.`);
-      variables = recovered;
-    } else {
-      throw new Error(`Respuesta no parseable. Raw: ${rawContent.substring(0, 300)}`);
+  for (const [index, provider] of providers.entries()) {
+    const budget = Math.floor((deadline - Date.now()) / (providers.length - index));
+    if (budget <= 0 || clientSignal?.aborted) break;
+    const timeout = AbortSignal.timeout(Math.min(budget, MAX_ATTEMPT_MS));
+    const signal = clientSignal ? AbortSignal.any([clientSignal, timeout]) : timeout;
+    const { name, model } = provider;
+    try {
+      const variables = await requestVariables(provider, text, signal);
+      signal.throwIfAborted();
+      const modelUsed = name === "OpenRouter" ? model : `${name.toLowerCase()}/${model} (direct)`;
+      console.log(`[Extractor] OK ${name}`);
+      return {
+        extraction: {
+          variables,
+          raw_text: text,
+          model_used: modelUsed,
+          extraction_timestamp: new Date().toISOString(),
+        },
+        form: normalizeExtraction(variables),
+      };
+    } catch (error) {
+      if (clientSignal?.aborted) break;
+      // Los mensajes originales del proveedor pueden contener texto clínico.
+      const reason =
+        error instanceof ProviderHttpError
+          ? error.status
+          : timeout.aborted
+            ? "timeout"
+            : "fallo de conexión o respuesta inválida";
+      console.warn(`[Extractor] ${name} ${reason}`);
     }
   }
-
-  const form = normalizeExtraction(variables);
-
-  const extraction: LLMExtractionResult = {
-    variables,
-    raw_text: text,
-    model_used: modelUsed,
-    extraction_timestamp: new Date().toISOString(),
-  };
-
-  return { extraction, form };
+  throw new ExtractionUnavailableError();
 }
 
 // ── Reporte de completitud ────────────────────────────────────────────────────
