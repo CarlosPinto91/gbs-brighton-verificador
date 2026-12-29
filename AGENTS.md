@@ -42,7 +42,7 @@ npm run dev
 | `npm run dev` | Servidor de desarrollo con hot reload |
 | `npm run build` | Build de producción |
 | `npm run start` | Servidor de producción (requiere build previo) |
-| `bun test` | Suite del motor real (45 casos de clasificación y 5 de consistencia) |
+| `bun test` | Motor real y pruebas de respaldo con respuestas simuladas |
 | `bun run verify` | Pruebas, lint, tipos y verificación de formato |
 | `bun fmt` | Aplicar formato |
 | `bun run test:extraction` | Extracción LLM y carga (requiere servidor y proveedor activo) |
@@ -51,21 +51,7 @@ npm run dev
 
 ## 3. Variables de entorno
 
-El archivo `.env.local` debe contener al menos una de las siguientes configuraciones. El sistema intenta los proveedores en orden: OpenRouter → Mistral → Groq → NVIDIA.
-
-```env
-# Proveedor 1: OpenRouter (recomendado — modelos gratuitos disponibles)
-OPENROUTER_API_KEY=sk-or-v1-xxxxxxxxxxxx
-OPENROUTER_MODEL=meta-llama/llama-3.3-70b-instruct:free
-
-# Proveedor 2: Mistral
-MISTRAL_API_KEY=xxxxxxxxxxxx
-MISTRAL_MODEL=mistral-small-latest
-
-# Proveedor 3: NVIDIA NIM
-NVIDIA_API_KEY=nvapi-xxxxxxxxxxxx
-NVIDIA_MODEL=meta/llama-3.3-70b-instruct
-```
+Configura al menos una clave en `.env.local`. Se omiten los proveedores sin clave. Se prueba primero Groq y, ante errores, NVIDIA, OpenRouter y Mistral en ese orden. Los modelos predeterminados están en `.env.example`. Las variables `*_MODEL` de Vercel tienen prioridad sobre el código.
 
 - API key gratuita de OpenRouter: https://openrouter.ai/keys
 - El **formulario manual** funciona sin API key (clasificación instantánea client-side).
@@ -80,9 +66,9 @@ Texto libre
     │
     ▼
 app/api/extract/route.ts      ← API Route server-side (API key nunca llega al cliente)
-    │  ├─ validateConsistency()    → bloquea si hay contradicciones lógicas
-    │  ├─ extractWithLLM()         → lib/openrouter.ts → prompt + parseo JSON
-    │  └─ classifyBrighton()       → lib/brighton.ts   → clasificación determinística
+    │  ├─ extractFromClinicalText() → lib/openrouter.ts → prompt + parseo JSON
+    │  ├─ validateConsistency()     → bloquea si hay contradicciones lógicas
+    │  └─ classifyBrighton()        → lib/brighton.ts   → clasificación determinística
     │
     ▼
 ChatbotAnalysisResult
@@ -153,9 +139,9 @@ type Ternary = "yes" | "no" | "unknown";
 ## 7. Cómo agregar un nuevo proveedor LLM
 
 1. Agregar variable en `.env.example` y `.env.local`
-2. Crear función `callNuevoProveedor(prompt, systemPrompt)` en `lib/openrouter.ts`
-3. Agregar al array de intentos en `extractWithProviders()` (mismo archivo)
-4. El sistema ya tiene reintentos y fallback automático
+2. Registrar el proveedor y su URL fija en `configuredProviders()` en `lib/openrouter.ts`.
+3. Revisar la compatibilidad de `requestVariables()` con el modelo. Exigir las 12 variables únicas antes de aceptar la respuesta.
+4. Probar el cambio automático en `tests/providers.test.ts` y en un despliegue aislado con casos ficticios.
 
 ---
 
@@ -166,7 +152,7 @@ type Ternary = "yes" | "no" | "unknown";
 bun run verify
 
 # Solo el motor, 50 casos
-bun test
+bun test ./tests/brighton.test.ts
 ```
 
 Los tests cubren:
@@ -243,6 +229,7 @@ chatbot SGB/
 │   ├── types.ts                # Tipos TypeScript del dominio
 │   └── utils.ts                # Utilidades menores
 ├── tests/brighton.test.ts      # Suite del motor real (Bun, sin servidor)
+├── tests/providers.test.ts     # Cambio de proveedor con respuestas simuladas
 ├── test_extraction.mjs         # Tests extracción LLM (requiere servidor activo)
 ├── .env.example                # Template de variables de entorno
 └── AGENTS.md                   # ← Este archivo

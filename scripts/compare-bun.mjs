@@ -24,7 +24,7 @@ const oldResult = /50 pasados\s*·\s*0 fallidos/;
 const commands = [
   ["Node · pruebas anteriores", before, [node, offline], oldResult],
   ["Bun · mismo JS anterior", before, ["bun", offline], oldResult],
-  ["Bun · pruebas del motor real", after, ["bun", "test"], /50 pass\s+0 fail/],
+  ["Bun · pruebas del motor real", after, ["bun", "test", "./tests/brighton.test.ts"], /50 pass\s+0 fail/],
   [
     "tsc · código anterior",
     before,

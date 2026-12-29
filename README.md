@@ -63,8 +63,8 @@ Texto libre (Agente IA)   |   Formulario manual
          │                            │
          ▼                            ▼
  app/api/extract/route.ts         classifyBrighton()
-  ├─ validateConsistency()             (client-side)
-  ├─ extractWithLLM()
+  ├─ extractFromClinicalText()        (client-side)
+  ├─ validateConsistency()
   └─ classifyBrighton()
               │
               ▼
@@ -80,14 +80,14 @@ Texto libre (Agente IA)   |   Formulario manual
 
 | Variable | Proveedor | Notas |
 |----------|-----------|-------|
-| `OPENROUTER_API_KEY` | OpenRouter | Key gratuita disponible |
-| `OPENROUTER_MODEL` | OpenRouter | Default: `meta-llama/llama-3.3-70b-instruct:free` |
-| `MISTRAL_API_KEY` | Mistral | Alternativa |
-| `MISTRAL_MODEL` | Mistral | Default: `mistral-small-latest` |
-| `NVIDIA_API_KEY` | NVIDIA NIM | Alternativa de alta capacidad |
-| `NVIDIA_MODEL` | NVIDIA NIM | Default: `meta/llama-3.3-70b-instruct` |
+| `GROQ_API_KEY` / `GROQ_MODEL` | Groq | Principal, `openai/gpt-oss-120b` |
+| `NVIDIA_API_KEY` / `NVIDIA_MODEL` | NVIDIA NIM | Primer respaldo, `nvidia/nemotron-3.5-lightning-30b-a3b` |
+| `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` | OpenRouter | Segundo respaldo, `nvidia/nemotron-3.5-super-vl:free` |
+| `MISTRAL_API_KEY` / `MISTRAL_MODEL` | Mistral | Último respaldo, `mistral-small-latest` |
 
-El sistema intenta los proveedores en orden con reintentos automáticos. El formulario manual **no requiere API key**.
+Basta con una clave. El servidor omite proveedores sin clave y consulta uno a la vez en el orden de la tabla. Una respuesta HTTP fallida, una espera agotada o una salida con formato inválido activa el siguiente proveedor. Se exigen 12 variables únicas, sin combinar respuestas. Una extracción válida con valores `unknown` se conserva. El formulario manual funciona sin IA.
+
+Un error 402 con código 2314 en Mistral requiere un [plan que incluya la API o crédito de pago por uso habilitado](https://docs.mistral.ai/admin/billing-usage/usage-limits/). Cambiar de modelo en esa cuenta no resuelve el bloqueo.
 
 ---
 
@@ -96,12 +96,14 @@ El sistema intenta los proveedores en orden con reintentos automáticos. El form
 Ejecuta `bun run verify` para comprobar el proyecto sin modificar los archivos fuente. No requiere servidor ni claves. Los 45 casos de clasificación y los 5 de consistencia importan directamente `lib/brighton.ts`.
 
 ```bash
-bun test             # 50 casos del motor
+bun test             # Motor y respaldos simulados
 bun lint             # Análisis estático
 bun check            # Tipos de TypeScript
 bun fmt --check      # Comprobar formato
 bun fmt              # Aplicar formato
 ```
+
+Para verificar únicamente la conmutación sin consumir cuota, ejecuta `bun test ./tests/providers.test.ts`. Para una prueba real usa un despliegue aislado con casos ficticios. Configura solo la clave del respaldo que quieras verificar o simula el fallo de los anteriores con identificadores de modelos retirados en ese despliegue. Comprueba el estado HTTP, `extraction.model_used` y las 12 variables. Los ejemplos precargados no llaman a la API.
 
 La prueba de extracción y carga se lanza aparte con `bun run test:extraction`. Necesita el servidor en `localhost:3000` con un proveedor configurado y consume cuota. Incluye la prueba de bloqueo de datos contradictorios.
 
@@ -125,7 +127,7 @@ La prueba anterior usaba una réplica en JavaScript. El informe incluye esa mism
 - **Lenguaje:** TypeScript 5
 - **Estilos:** Tailwind CSS + CSS custom properties
 - **Validación:** Zod
-- **LLMs:** Groq / OpenRouter / Mistral / NVIDIA NIM (carrera paralela — gana el más rápido)
+- **LLMs:** Groq → NVIDIA NIM → OpenRouter → Mistral
 
 ---
 
@@ -143,20 +145,7 @@ El proyecto está listo para producción. Pasos:
 2. **Importa el repo en Vercel** → [vercel.com/new](https://vercel.com/new). Detecta Next.js automáticamente.
 
 3. **Configura las variables de entorno** en Vercel → *Project Settings → Environment Variables*.
-   Agrega al menos una API key (las mismas de tu `.env.local`):
-
-   | Variable | Valor |
-   |----------|-------|
-   | `GROQ_API_KEY` | tu key de Groq (recomendado — el más rápido) |
-   | `GROQ_MODEL` | `llama-3.3-70b-versatile` |
-   | `OPENROUTER_API_KEY` | tu key de OpenRouter |
-   | `OPENROUTER_MODEL` | `meta-llama/llama-3.3-70b-instruct:free` |
-   | `MISTRAL_API_KEY` | tu key de Mistral |
-   | `MISTRAL_MODEL` | `mistral-small-latest` |
-   | `NVIDIA_API_KEY` | tu key de NVIDIA |
-   | `NVIDIA_MODEL` | `meta/llama-3.3-70b-instruct` |
-
-   > Márcalas para los entornos *Production*, *Preview* y *Development*.
+   Configura al menos una de las claves de la tabla anterior en el entorno correspondiente. Si defines `*_MODEL`, ese valor prevalece sobre el predeterminado. Vuelve a desplegar tras cambiar una variable. Mantén separadas las credenciales de pruebas y producción.
 
 4. **Deploy.** Vercel ejecuta `next build` y publica.
 
@@ -170,8 +159,8 @@ El proyecto está listo para producción. Pasos:
 ### Velocidad en producción
 - El API Route está fijado a **runtime Node.js** (`export const runtime = "nodejs"`) porque el cliente usa `node:dns` para forzar DNS público (corrige hosts que algunos resolutores rechazan).
 - Región fijada a `iad1` (US East) en `vercel.json` — cercana a la mayoría de proveedores LLM, baja latencia.
-- Carrera paralela entre los 4 proveedores: el agente responde a la misma velocidad que en local (~1-3s típico).
-- `maxDuration: 30s` da holgura sin colgar la función (el timeout interno por proveedor es 12s).
+- Un clic inicia una sola petición. El servidor dedica hasta 42 s a los proveedores dentro de los 45 s de la función. Cada intento tiene un máximo de 14 s y reserva tiempo para los siguientes.
+- Si se agotan los proveedores, la API devuelve 503 y la interfaz ofrece el formulario manual. El límite de solicitudes por IP usa 429 y `Retry-After`.
 
 ---
 
@@ -189,7 +178,7 @@ El proyecto está listo para producción. Pasos:
 │   └── ClinicalChatbot.tsx      # Agente clínico con extracción LLM
 ├── lib/
 │   ├── brighton.ts             # ⚠️ Motor Brighton determinístico v2.4
-│   ├── openrouter.ts           # Cliente multi-proveedor LLM (carrera paralela)
+│   ├── openrouter.ts           # Cliente LLM con respaldo secuencial
 │   ├── dns-resolver.ts         # Fuerza DNS público en el servidor
 │   ├── types.ts                # Tipos del dominio clínico
 │   └── utils.ts                # Utilidades

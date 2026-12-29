@@ -123,7 +123,6 @@ const MAX_TEXT_LENGTH = 6000;
 export default function ClinicalChatbot() {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
-  const [retryCount, setRetryCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ChatbotAnalysisResult | null>(null);
   const [isPreloaded, setIsPreloaded] = useState(false);
@@ -146,76 +145,44 @@ export default function ClinicalChatbot() {
 
     setError(null);
     setLoading(true);
-    setRetryCount(0);
     setResult(null);
     setIsPreloaded(false);
 
-    const MAX_RETRIES = 3;
-    const RETRY_DELAY_MS = 1500;
-
-    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-      if (attempt > 0) {
-        setRetryCount(attempt);
-        await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
-      }
-      try {
-        const res = await fetch("/api/extract", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text }),
-        });
-
-        const data = await res.json();
-
-        if (!res.ok) {
-          // Errores de validación del propio texto (no clínico, demasiado largo,
-          // muy corto): mostrar el mensaje del servidor directamente, sin reintentar.
-          const isValidationError =
-            data.notClinical === true || res.status === 422 || res.status === 413 || res.status === 400;
-
-          if (isValidationError) {
-            setError(data.error || "El texto no es válido para el análisis.");
-            setLoading(false);
-            setRetryCount(0);
-            return;
-          }
-
-          // Si es error de proveedor, reintentamos; si es otro error, salimos
-          const isProviderError =
-            data.error?.includes("proveedores") ||
-            data.error?.includes("OpenRouter") ||
-            data.error?.includes("timeout") ||
-            res.status === 503 ||
-            res.status === 429;
-
-          if (!isProviderError || attempt === MAX_RETRIES - 1) {
-            throw new Error("FRIENDLY");
-          }
-          // Reintenta
-          continue;
-        }
-
-        // Éxito
-        setResult(data as ChatbotAnalysisResult);
-        setLoading(false);
-        setRetryCount(0);
-        setTimeout(() => {
-          resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }, 150);
+    // El servidor gestiona los respaldos. Repetir el POST aquí multiplicaría
+    // las consultas y podría agotar la cuota incluso con un único clic.
+    try {
+      const res = await fetch("/api/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (res.status === 429) {
+        const seconds = Number(res.headers.get("Retry-After"));
+        setError(
+          seconds > 0
+            ? `Alcanzaste el límite de análisis. Intenta de nuevo en ${seconds} segundos.`
+            : "Alcanzaste el límite de análisis. Intenta de nuevo en un minuto.",
+        );
         return;
-      } catch (err: unknown) {
-        if (err instanceof Error && err.message === "FRIENDLY") {
-          break; // Error no recuperable
-        }
-        // Error de red u otro — reintentamos si quedan intentos
-        if (attempt === MAX_RETRIES - 1) break;
       }
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setError(
+          [400, 413, 422, 503].includes(res.status) && typeof data?.error === "string"
+            ? data.error
+            : "No se pudo completar el análisis. Puedes usar el formulario manual.",
+        );
+        return;
+      }
+      setResult((await res.json()) as ChatbotAnalysisResult);
+      setTimeout(() => {
+        resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 150);
+    } catch {
+      setError("No se pudo conectar con el servicio. Revisa tu conexión o usa el formulario manual.");
+    } finally {
+      setLoading(false);
     }
-
-    // Todos los intentos fallaron
-    setLoading(false);
-    setRetryCount(0);
-    setError("El servicio está temporalmente saturado. Por favor, intente de nuevo en unos segundos.");
   };
 
   const handleLoadExample = (ex: ExampleCase) => {
@@ -296,6 +263,7 @@ export default function ClinicalChatbot() {
             <button
               key={i}
               className="btn-secondary text-xs py-1.5 px-3"
+              disabled={loading}
               onClick={() => handleLoadExample(ex)}
             >
               {ex.label}
@@ -320,9 +288,12 @@ export default function ClinicalChatbot() {
           rows={10}
           value={text}
           maxLength={MAX_TEXT_LENGTH}
+          readOnly={loading}
           onChange={(e) => {
             setText(e.target.value);
-            if (result && !isPreloaded) setResult(null);
+            setError(null);
+            setIsPreloaded(false);
+            setResult(null);
           }}
           placeholder="Pegue aquí la historia clínica, notas de evolución, examen neurológico, resultados de LCR, EMG y cualquier información diagnóstica relevante.&#10;&#10;Incluya descripción de la debilidad, bilateralidad, reflejos, curso clínico y diagnósticos alternativos para una clasificación Brighton completa."
           id="clinical-text-input"
@@ -330,6 +301,7 @@ export default function ClinicalChatbot() {
 
         {error && (
           <div
+            role="alert"
             className="flex items-start gap-2 text-sm rounded-lg p-3"
             style={{
               background: "rgba(220,38,38,0.06)",
@@ -381,12 +353,10 @@ export default function ClinicalChatbot() {
           />
           <div className="text-center">
             <p className="font-medium" style={{ color: "var(--text-primary)" }}>
-              {retryCount > 0 ? "Reintentando conexión..." : "Procesando texto clínico"}
+              Procesando texto clínico
             </p>
             <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>
-              {retryCount > 0
-                ? `Intento ${retryCount + 1} de 3 — el servicio responderá en breve`
-                : "Extrayendo variables · Clasificando nivel Brighton"}
+              Extrayendo variables · Clasificando nivel Brighton
             </p>
           </div>
         </div>

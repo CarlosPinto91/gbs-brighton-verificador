@@ -20,7 +20,11 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { extractFromClinicalText, generateCompletenessReport } from "@/lib/openrouter";
+import {
+  ExtractionUnavailableError,
+  extractFromClinicalText,
+  generateCompletenessReport,
+} from "@/lib/openrouter";
 import { classifyBrighton, autoFixConsistency, validateConsistency } from "@/lib/brighton";
 import { BrightonResult, GBSBrightonForm } from "@/lib/types";
 import { checkRateLimit, getClientIp, cleanupExpired } from "@/lib/rate-limit";
@@ -30,9 +34,8 @@ import { checkRateLimit, getClientIp, cleanupExpired } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 // Sin cacheo: cada análisis es único y llama a proveedores externos.
 export const dynamic = "force-dynamic";
-// Margen para la carrera de proveedores (timeout interno por proveedor = 12s).
-// En Vercel Hobby el máximo es 60s; 30s da holgura sin colgar la función.
-export const maxDuration = 30;
+// Incluye 42 s compartidos entre los proveedores y margen para responder.
+export const maxDuration = 45;
 
 // ── Protección de cuota de los proveedores LLM ────────────────────────────────
 // Límite de longitud del texto: el costo en tokens es proporcional al largo.
@@ -63,8 +66,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
-    const { text } = body;
+    const body = await req.json().catch(() => null);
+    const text = body?.text;
 
     if (!text || typeof text !== "string" || text.trim().length < 20) {
       return NextResponse.json(
@@ -86,7 +89,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ── Capa 2: Extracción LLM ────────────────────────────────────────────────
-    const { extraction, form: rawForm } = await extractFromClinicalText(text);
+    const { extraction, form: rawForm } = await extractFromClinicalText(text, req.signal);
 
     // ── Capa 2b: ¿Es una descripción clínica válida? ──────────────────────────
     // Si el LLM no pudo determinar NINGUNA de las 12 variables (todas "unknown"),
@@ -236,8 +239,10 @@ export async function POST(req: NextRequest) {
       completeness,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Error desconocido";
-    console.error("[API /extract]", message);
-    return NextResponse.json({ error: message }, { status: 500 });
+    if (err instanceof ExtractionUnavailableError) {
+      return NextResponse.json({ error: err.message }, { status: 503 });
+    }
+    console.error("[API /extract] Error interno");
+    return NextResponse.json({ error: "No se pudo completar el análisis." }, { status: 500 });
   }
 }
