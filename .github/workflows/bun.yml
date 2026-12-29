@@ -1,0 +1,46 @@
+name: Pruebas y comparación con Bun
+
+on:
+  push:
+    branches: [codex/bun-calidad]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  comparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: actual
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: anterior
+          ref: e435228e5ca37ae6bc8427f96480f093d8dc8a17
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: actual/.bun-version
+      - name: Instalar las dos versiones
+        run: |
+          npm ci --prefix anterior --ignore-scripts --no-audit --no-fund
+          npm ci --prefix actual --ignore-scripts --no-audit --no-fund
+      - name: Verificar el proyecto
+        working-directory: actual
+        run: bun run verify
+      - name: Comparar en el mismo equipo
+        working-directory: actual
+        run: node scripts/compare-bun.mjs ../anterior
+      - name: Compilar para producción
+        working-directory: actual
+        run: npm run build
